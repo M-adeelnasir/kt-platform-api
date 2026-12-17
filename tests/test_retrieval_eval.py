@@ -144,7 +144,7 @@ def test_live_retrieval_preserves_scope_and_ranking(monkeypatch: pytest.MonkeyPa
     assert [r.title for r in result] == ["Runbook", "Runbook"]
     chunk_repository.assert_called_once_with(session, workspace_id)
     document_repository.assert_called_once_with(session, workspace_id)
-    chunks.get_many.assert_called_once_with([first, second])
+    chunks.get_many.assert_called_once_with([first, second], knowledge_base_id=kb_id)
     documents.get.assert_called_once_with(doc_id)
 
 

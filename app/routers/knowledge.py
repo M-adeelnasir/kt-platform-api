@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from ai.rag import answer_question
+from ai.retrieval import RetrievalCapacityError
 from ai.types import GroundedAnswer
 from app.deps import RequestContext, db_session, get_request_context
 from app.schemas import (
@@ -117,9 +118,15 @@ def ask(
     session: Session = Depends(db_session),
 ) -> GroundedAnswer:
     _require_kb(session, ctx, kb_id)
-    return answer_question(
-        session, workspace=ctx.workspace, knowledge_base_id=kb_id, question=body.question
-    )
+    try:
+        return answer_question(
+            session, workspace=ctx.workspace, knowledge_base_id=kb_id, question=body.question
+        )
+    except RetrievalCapacityError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Knowledge search is temporarily unavailable.",
+        ) from exc
 
 
 @router.post("/{kb_id}/synthesize", response_model=JobEnqueuedResponse)
@@ -177,9 +184,7 @@ def get_onboarding(
     try:
         view = build_onboarding(session, ctx.workspace_id, kb_id)
     except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
-        ) from exc
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return OnboardingViewOut.model_validate(view, from_attributes=True)
 
 

@@ -188,9 +188,17 @@ inventing a universal target or summing unrelated metrics into a single winner s
   as an experimental quality option, and document quality gains, regressions, and CPU costs.
 - [ ] Complete independent label review, larger evaluation coverage, deployment budgets, and any
   final promotion/migration decision. The reserved test split remains unqueried.
+- [x] Implement identifier-aware BM25, deterministic RRF, scoped statistics, and branch-rank traces.
+- [x] Wire dense/lexical/hybrid modes into the live API with bounded corpus reads and dense rollback.
+- [x] Enforce workspace/KB ownership again during DB hydration, including for bad vector metadata.
+- [x] Run a real dense/BM25/hybrid ablation: hybrid nDCG@5 0.8101 and span coverage@5 0.8833;
+  document nine nDCG wins, one regression, and timing limits in [ADR 0002](decisions/0002-hybrid-retrieval.md).
+- [x] Validate this slice: 144 tests pass, Ruff passes, and mypy passes for 91 source files.
+- [ ] Measure live Postgres/API load and complete rollout gates before changing the default mode.
 
-Next implementation: scoped lexical retrieval and reciprocal rank fusion, using Nomic as the fixed
-starting profile. The [model-selection experiment](04-model-selection.md) and
+Next implementation: cross-encoder reranking over controlled candidate pools, measuring candidate
+recall and final ranking separately. The [hybrid-search lesson](05-hybrid-retrieval.md),
+[model-selection experiment](04-model-selection.md), and
 [provisional decision](decisions/0001-embedding-model.md) are recorded. Review
 [Lesson 3](03-developer-dataset.md), the [development labels](developer-v1-review.md), and the
 [recorded baseline](results/README.md) before drawing model-selection conclusions. Independent

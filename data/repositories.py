@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from data.models import (
@@ -358,13 +358,35 @@ class ChunkRepository(ScopedRepository):
         self._session.flush()
         return chunk
 
-    def get_many(self, chunk_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, Chunk]:
+    def _for_kb(self, knowledge_base_id: uuid.UUID) -> Select[tuple[Chunk]]:
+        return (
+            select(Chunk)
+            .join(Document, Chunk.document_id == Document.id)
+            .join(Source, Document.source_id == Source.id)
+            .join(KnowledgeBase, Source.knowledge_base_id == KnowledgeBase.id)
+            .where(
+                Chunk.workspace_id == self.workspace_id,
+                Document.workspace_id == self.workspace_id,
+                Source.workspace_id == self.workspace_id,
+                KnowledgeBase.workspace_id == self.workspace_id,
+                Source.knowledge_base_id == knowledge_base_id,
+            )
+        )
+
+    def list_for_kb(self, knowledge_base_id: uuid.UUID, *, limit: int) -> Sequence[Chunk]:
+        if type(limit) is not int or limit < 1:
+            raise ValueError("chunk limit must be a positive integer")
+        stmt = self._for_kb(knowledge_base_id).order_by(Chunk.id).limit(limit)
+        return self._session.scalars(stmt).all()
+
+    def get_many(
+        self, chunk_ids: Sequence[uuid.UUID], *, knowledge_base_id: uuid.UUID | None = None
+    ) -> dict[uuid.UUID, Chunk]:
         """Fetch chunks by id (workspace-scoped), keyed by id for easy lookup after retrieval."""
         if not chunk_ids:
             return {}
-        stmt = select(Chunk).where(
-            Chunk.workspace_id == self.workspace_id, Chunk.id.in_(list(chunk_ids))
-        )
+        stmt = self._for_kb(knowledge_base_id) if knowledge_base_id is not None else select(Chunk)
+        stmt = stmt.where(Chunk.workspace_id == self.workspace_id, Chunk.id.in_(list(chunk_ids)))
         return {c.id: c for c in self._session.scalars(stmt).all()}
 
 

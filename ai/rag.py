@@ -15,9 +15,11 @@ from dataclasses import dataclass
 from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy.orm import Session
 
+from ai.lexical import BM25Index, LexicalRecord
 from ai.providers import get_embedder, get_llm
-from ai.retrieval import retrieve_candidates
+from ai.retrieval import RetrievalCapacityError, RetrievalMode, retrieve_candidates
 from ai.types import Citation, GroundedAnswer, LLMMessage
+from config import get_settings
 from data.models import Workspace
 from data.repositories import (
     ChunkRepository,
@@ -62,20 +64,48 @@ def retrieve(
     knowledge_base_id: uuid.UUID,
     query: str,
     top_k: int = TOP_K,
+    mode: RetrievalMode | None = None,
 ) -> list[RetrievedChunk]:
+    settings = get_settings()
+    retrieval_mode = settings.retrieval_mode if mode is None else mode
+    chunk_repo = ChunkRepository(session, workspace.id)
+    lexical_index = None
+    if retrieval_mode != "dense":
+        corpus = chunk_repo.list_for_kb(knowledge_base_id, limit=settings.lexical_max_chunks + 1)
+        if len(corpus) > settings.lexical_max_chunks:
+            logger.warning("lexical chunk budget exceeded for KB %s", knowledge_base_id)
+            raise RetrievalCapacityError("scoped lexical corpus exceeds configured chunk budget")
+        lexical_index = BM25Index(
+            workspace.pinecone_namespace,
+            [
+                LexicalRecord(
+                    str(c.id),
+                    c.text,
+                    {
+                        "workspace_id": str(workspace.id),
+                        "knowledge_base_id": str(knowledge_base_id),
+                    },
+                )
+                for c in corpus
+            ],
+        )
     matches = retrieve_candidates(
         query,
-        embedder=get_embedder(),
-        store=get_vector_store(),
+        embedder=get_embedder() if retrieval_mode != "lexical" else None,
+        store=get_vector_store() if retrieval_mode != "lexical" else None,
         namespace=workspace.pinecone_namespace,
         top_k=top_k,
         metadata_filter={"knowledge_base_id": str(knowledge_base_id)},
+        mode=retrieval_mode,
+        lexical_index=lexical_index,
+        candidate_k=settings.retrieval_candidate_k,
+        rank_constant=settings.retrieval_rrf_constant,
     )
     if not matches:
         return []
 
     chunk_ids = [uuid.UUID(m.id) for m in matches]
-    chunks = ChunkRepository(session, workspace.id).get_many(chunk_ids)
+    chunks = chunk_repo.get_many(chunk_ids, knowledge_base_id=knowledge_base_id)
     doc_repo = DocumentRepository(session, workspace.id)
     doc_cache: dict[uuid.UUID, tuple[str | None, str | None]] = {}
 

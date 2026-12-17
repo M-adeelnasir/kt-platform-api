@@ -81,6 +81,8 @@ The [developer dataset lesson](docs/engineering/03-developer-dataset.md) introdu
 evidence and a 30-question benchmark with separate development and reserved test groups.
 The [model-selection lesson](docs/engineering/04-model-selection.md) explains input profiles,
 embedding validation, and controlled development-set comparisons.
+The [hybrid-search lesson](docs/engineering/05-hybrid-retrieval.md) covers BM25, reciprocal rank
+fusion, scoped live retrieval modes, capacity limits, and the development ablation.
 The roadmap distinguishes implemented behavior from planned capabilities and measured results.
 
 ## Tech stack

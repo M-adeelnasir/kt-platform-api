@@ -145,3 +145,16 @@ Qwen's observed query p95 is 305.43 ms, index time 286.10 s, and post-run reside
 See [ADR 0001](../decisions/0001-embedding-model.md) for the full table and provisional decision
 to retain the Nomic production default. Labels still need independent review; test questions
 remain reserved. No result or artifact from the stalled download attempts was used as a model score.
+
+## Dense / BM25 / hybrid ablation — 2026-12-17
+
+The [three-way report](2026-12-17-hybrid-dev-k5.json) keeps Nomic, the frozen corpus, judgments,
+and development questions fixed. Dense/BM25/hybrid nDCG@5 is 0.6176/0.7484/0.8101; positive-span
+coverage is 0.7167/0.8583/0.8833. Hybrid has nine nDCG wins, one regression, and ten ties against
+dense. No reserved test questions were queried or labels changed after measurement.
+
+This runner builds indexes once. Its query timings exclude the live DB fetch and lexical rebuild;
+BM25 construction alone was 280.99 ms on this small corpus. Therefore the sub-millisecond lexical
+query observations must not be presented as complete API latency. Live mode remains opt-in pending
+load and label review. See [ADR 0002](../decisions/0002-hybrid-retrieval.md) and
+[Lesson 5](../05-hybrid-retrieval.md) for controls, source-level error analysis, and operational limits.

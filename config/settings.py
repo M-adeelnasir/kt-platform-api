@@ -12,6 +12,7 @@ request resolves the single seeded member. Real auth is deferred to a later phas
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -54,6 +55,12 @@ class Settings(BaseSettings):
     llm_num_ctx: int = Field(default=8192)  # do NOT rely on Ollama's small default
     embed_model: str = Field(default="nomic-embed-text:latest")
     embed_dim: int = Field(default=768)
+
+    # Opt-in until the application-side lexical index has been load-tested for the deployment.
+    retrieval_mode: Literal["dense", "lexical", "hybrid"] = "dense"
+    retrieval_candidate_k: int = Field(default=40, ge=8, le=500)
+    retrieval_rrf_constant: int = Field(default=60, ge=1)
+    lexical_max_chunks: int = Field(default=5000, ge=1, le=50000)
 
     # --- Hosted-model upgrade (leave blank until plan §17 trigger) ---
     openai_api_key: str = Field(default="")
