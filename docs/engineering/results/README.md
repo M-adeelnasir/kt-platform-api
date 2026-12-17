@@ -113,3 +113,35 @@ See [Lesson 3](../03-developer-dataset.md) for span mapping, overlap effects, an
 The dataset implementation passed 91 tests, Ruff, and mypy over 82 source files. The first run
 exposed a JSON-export bug; it was fixed and regression-tested before this successful report
 was saved. Timings are a single serial observation with uncontrolled cache/machine state.
+
+## Explicit no-truncation model baseline — 2026-12-17
+
+The [fresh Nomic report](2026-12-17-nomic-dev-k5.json) uses the same developer snapshot and
+quality settings, explicitly disables input truncation, validates every vector, and records
+model resources. Passage Recall/MRR/nDCG and evidence coverage exactly reproduce the December 13
+values. All 79 passages were admitted without truncation errors.
+
+This run observed query p50/p95 of 71.72/84.89 ms and 93.73 seconds for embedding/index insertion.
+Ollama reported a 274,302,450-byte F16 artifact, 389,577,440 bytes resident after the run,
+zero GPU residency, and a runtime context length of 2048. Residency is not peak memory or OS RSS.
+The raw float32 vector estimate is 242,688 bytes, excluding metadata and index overhead.
+
+This is the baseline for the [model-profile experiment](../04-model-selection.md). The earlier
+report lacks the explicit truncation/resource controls, so the comparator requires two fresh
+reports. Different single-run latency observations do not establish an optimization: machine,
+cache, and background-download activity were not controlled. No candidate result or model
+promotion is established by this Nomic-only measurement.
+
+## Initial model comparison — 2026-12-17
+
+The [Qwen development run](2026-12-17-qwen3-dev-k5.json) and
+[paired comparison](2026-12-17-model-comparison.json) are now recorded. Qwen's passage nDCG@5
+is 0.7456, recall 0.8333, and annotated-span coverage 0.8417. Against the fresh Nomic run,
+nDCG improves for eight questions, regresses for one, and ties for eleven. The missed orphan-vector
+handling question is documented alongside the wins.
+
+Qwen's observed query p95 is 305.43 ms, index time 286.10 s, and post-run residency approximately
+1.24 GB, all higher than Nomic here. These are single CPU runs, not controlled load results.
+See [ADR 0001](../decisions/0001-embedding-model.md) for the full table and provisional decision
+to retain the Nomic production default. Labels still need independent review; test questions
+remain reserved. No result or artifact from the stalled download attempts was used as a model score.

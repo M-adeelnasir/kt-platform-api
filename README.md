@@ -79,6 +79,8 @@ Then use [Lesson 2: retrieval evaluation](docs/engineering/02-retrieval-evaluati
 [recorded dense baseline](docs/engineering/results/README.md).
 The [developer dataset lesson](docs/engineering/03-developer-dataset.md) introduces frozen source
 evidence and a 30-question benchmark with separate development and reserved test groups.
+The [model-selection lesson](docs/engineering/04-model-selection.md) explains input profiles,
+embedding validation, and controlled development-set comparisons.
 The roadmap distinguishes implemented behavior from planned capabilities and measured results.
 
 ## Tech stack

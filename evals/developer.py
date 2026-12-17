@@ -35,6 +35,7 @@ from evals.developer_dataset import (
     passage_judgments,
     sha256,
 )
+from evals.embedding_models import PROFILES, model_resources
 from evals.metrics import RankingMetrics, score_ranking
 from evals.retrieval import _digest, _git_output, _implementation_hash
 from vector.client import InMemoryVectorStore, VectorRecord
@@ -156,6 +157,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
     parser.add_argument("--split", choices=("dev", "test"), default="dev")
     parser.add_argument("--top-k", type=int, default=5)
+    parser.add_argument(
+        "--embedding-profile",
+        choices=tuple(PROFILES),
+        help="evaluation model; leaves production settings unchanged",
+    )
     parser.add_argument("--output", type=Path)
     parser.add_argument(
         "--validate-only", action="store_true", help="offline validation; no model calls"
@@ -176,12 +182,18 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
         settings = get_settings()
-        model_digest = _digest(settings.ollama_base_url, settings.embed_model)
+        profile = PROFILES[args.embedding_profile] if args.embedding_profile else None
+        model = profile.model if profile else settings.embed_model
+        dimension = profile.dimensions if profile else settings.embed_dim
+        model_digest = _digest(settings.ollama_base_url, model)
         implementation = _implementation_hash(root)
         results, passage_count, index_ms = run_developer_eval(
-            dataset, split=args.split, top_k=args.top_k
+            dataset,
+            split=args.split,
+            top_k=args.top_k,
+            embedder=profile.build(settings.ollama_base_url) if profile else None,
         )
-        if _digest(settings.ollama_base_url, settings.embed_model) != model_digest:
+        if _digest(settings.ollama_base_url, model) != model_digest:
             raise ValueError("embedding model changed during benchmark")
         if _implementation_hash(root) != implementation:
             raise ValueError("implementation changed during benchmark")
@@ -201,11 +213,17 @@ def main(argv: list[str] | None = None) -> int:
             "corpus_files": len(dataset.sources),
             "corpus_passages": passage_count,
             "index_ms": index_ms,
-            "embed_model": settings.embed_model,
+            "embedding_profile": args.embedding_profile or "production_settings",
+            "embed_model": model,
             "embed_model_digest": model_digest,
-            "embed_dim": settings.embed_dim,
-            "query_prefix": "search_query: ",
-            "document_prefix": "search_document: ",
+            "embed_dim": dimension,
+            "query_prefix": profile.query_prefix if profile else "search_query: ",
+            "document_prefix": profile.document_prefix if profile else "search_document: ",
+            "embedding_truncate": False,
+            "model_resources": model_resources(settings.ollama_base_url, model)
+            if profile
+            else None,
+            "estimated_float32_vector_bytes": 4 * dimension * passage_count,
             "chunker": {
                 "name": "word_window",
                 "words": dataset.words_per_chunk,

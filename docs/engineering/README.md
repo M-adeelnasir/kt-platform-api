@@ -177,8 +177,21 @@ inventing a universal target or summing unrelated metrics into a single winner s
 - [ ] Independently review the developer labels, missing evidence, and relevance grades.
 - [x] Record the passage-level developer baseline: Recall@5 0.7083, MRR@5 0.6433,
   nDCG@5 0.6176, annotated evidence coverage@5 0.7167 over 20 scored development questions.
+- [x] Document the initial MTEB/CoIR-informed embedding and reranker shortlists.
+- [x] Add evaluation-only Nomic/Qwen profiles with model-specific input formatting.
+- [x] Reject truncated inputs, wrong vector counts/dimensions, non-finite values, and zero vectors.
+- [x] Add validated paired report comparison with per-question gains and regressions.
+- [x] Record a fresh no-truncation Nomic development run and artifact/residency metadata.
+- [x] Validate model-selection infrastructure: 118 tests pass; Ruff and mypy (86 files) pass.
+- [x] Measure Qwen with the same frozen controls; save per-question paired results.
+- [x] Record [ADR 0001](decisions/0001-embedding-model.md): retain Nomic provisionally, keep Qwen
+  as an experimental quality option, and document quality gains, regressions, and CPU costs.
+- [ ] Complete independent label review, larger evaluation coverage, deployment budgets, and any
+  final promotion/migration decision. The reserved test split remains unqueried.
 
-Next implementation: model-selection profiles and controlled embedding experiments. Review
+Next implementation: scoped lexical retrieval and reciprocal rank fusion, using Nomic as the fixed
+starting profile. The [model-selection experiment](04-model-selection.md) and
+[provisional decision](decisions/0001-embedding-model.md) are recorded. Review
 [Lesson 3](03-developer-dataset.md), the [development labels](developer-v1-review.md), and the
 [recorded baseline](results/README.md) before drawing model-selection conclusions. Independent
 review, dataset expansion, and learning gates remain open; the six reserved test questions must

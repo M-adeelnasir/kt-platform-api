@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "dataset_sha256": "1ead3f0647ca6a6cb3590a375fc6732b387c5e5466fb2287a1d3da86e51c06a8",
+  "split": "dev",
+  "top_k": 5,
+  "baseline": {
+    "model": "nomic-embed-text:latest",
+    "digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+    "dimensions": 768,
+    "summary": {
+      "questions": 24,
+      "scored_questions": 20,
+      "unanswerable_excluded": 4,
+      "passage_recall_at_k": 0.7083333333333333,
+      "passage_precision_at_k": 0.18,
+      "passage_mrr_at_k": 0.6433333333333333,
+      "passage_ndcg_at_k": 0.6175942923198136,
+      "evidence_coverage_at_k": 0.7166666666666667,
+      "unjudged_result_slots": 102,
+      "retrieval_p50_ms": 71.71599997673184,
+      "retrieval_p95_ms": 84.8910000640899
+    }
+  },
+  "candidate": {
+    "model": "qwen3-embedding:0.6b",
+    "digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+    "dimensions": 1024,
+    "summary": {
+      "questions": 24,
+      "scored_questions": 20,
+      "unanswerable_excluded": 4,
+      "passage_recall_at_k": 0.8333333333333334,
+      "passage_precision_at_k": 0.22000000000000003,
+      "passage_mrr_at_k": 0.7791666666666667,
+      "passage_ndcg_at_k": 0.7455875654304325,
+      "evidence_coverage_at_k": 0.8416666666666666,
+      "unjudged_result_slots": 98,
+      "retrieval_p50_ms": 262.9477501614019,
+      "retrieval_p95_ms": 305.42830005288124
+    }
+  },
+  "paired_metrics": {
+    "passage_recall_at_k": {
+      "scored_pairs": 20,
+      "mean_candidate_minus_baseline": 0.125,
+      "wins": 4,
+      "losses": 1,
+      "ties": 15
+    },
+    "passage_mrr_at_k": {
+      "scored_pairs": 20,
+      "mean_candidate_minus_baseline": 0.13583333333333333,
+      "wins": 6,
+      "losses": 1,
+      "ties": 13
+    },
+    "passage_ndcg_at_k": {
+      "scored_pairs": 20,
+      "mean_candidate_minus_baseline": 0.12799327311061898,
+      "wins": 8,
+      "losses": 1,
+      "ties": 11
+    },
+    "evidence_coverage_at_k": {
+      "scored_pairs": 20,
+      "mean_candidate_minus_baseline": 0.125,
+      "wins": 4,
+      "losses": 1,
+      "ties": 15
+    }
+  },
+  "per_question_deltas": {
+    "kt-001": {
+      "passage_recall_at_k": 0.0,
+      "passage_mrr_at_k": 0.04999999999999999,
+      "passage_ndcg_at_k": 0.04382375083885148,
+      "evidence_coverage_at_k": 0.0
+    },
+    "kt-002": {
+      "passage_recall_at_k": -1.0,
+      "passage_mrr_at_k": -0.3333333333333333,
+      "passage_ndcg_at_k": -0.5,
+      "evidence_coverage_at_k": -1.0
+    },
+    "kt-003": {
+      "passage_recall_at_k": 0.0,
+      "passage_mrr_at_k": 0.0,
+      "passage_ndcg_at_k": 0.0,
+      "evidence_coverage_at_k": 0.0
+    },
+    "kt-004": {
+      "passage_recall_at_k": 0.0,
+      "passage_mrr_at_k": 0.0,
+      "passage_ndcg_at_k": 0.0,
+      "evidence_coverage_at_k": 0.0
+    },
+    "kt-005": {
+      "passage_recall_at_k": 1.0,
+      "passage_mrr_at_k": 1.0,
+      "passage_ndcg_at_k": 1.0,
+      "evidence_coverage_at_k": 1.0
+    },
+    "kt-007": {
+      "passage_recall_at_k": 0.0,
+      "passage_mrr_at_k": 0.0,
+      "passage_ndcg_at_k": 0.0,
+      "evidence_coverage_at_k": 0.0
+    },
+    "kt-008": {
+      "passage_recall_at_k": 0.0,
+      "passage_mrr_at_k": 0.0,
+      "passage_ndcg_at_k": 0.036059566683346755,
+      "evidence_coverage_at_k": 0.0
+    },
+    "kt-009": {
+      "passage_recall_at_k": 0.0,
+      "passage_mrr_at_k": 0.0,
+      "passage_ndcg_at_k": 0.0,
+      "evidence_coverage_at_k": 0.0
+    },
+    "kt-010": {
+      "passage_recall_at_k": 0.0,
+      "passage_mrr_at_k": 0.0,
+      "passage_ndcg_at_k": 0.0,
+      "evidence_coverage_at_k": 0.0
+    },
+    "kt-011": {
+      "passage_recall_at_k": 0.0,
+      "passage_mrr_at_k": 0.0,
+      "passage_ndcg_at_k": 0.0,
+      "evidence_coverage_at_k": 0.0
+    },
+    "kt-013": {
+      "passage_recall_at_k": 1.0,
+      "passage_mrr_at_k": 0.3333333333333333,
+      "passage_ndcg_at_k": 0.5,
+      "evidence_coverage_at_k": 1.0
+    },
+    "kt-014": {
+      "passage_recall_at_k": 0.0,
+      "passage_mrr_at_k": 0.16666666666666669,
+      "passage_ndcg_at_k": 0.13092975357145742,
+      "evidence_coverage_at_k": 0.0
+    },
+    "kt-015": {
+      "passage_recall_at_k": 0.0,
+      "passage_mrr_at_k": 0.0,
+      "passage_ndcg_at_k": 0.0,
+      "evidence_coverage_at_k": 0.0
+    },
+    "kt-016": {
+      "passage_recall_at_k": 0.0,
+      "passage_mrr_at_k": 0.0,
+      "passage_ndcg_at_k": 0.0,
+      "evidence_coverage_at_k": 0.0
+    },
+    "kt-017": {
+      "passage_recall_at_k": 0.0,
+      "passage_mrr_at_k": 0.5,
+      "passage_ndcg_at_k": 0.23463936301137822,
+      "evidence_coverage_at_k": 0.0
+    },
+    "kt-019": {
+      "passage_recall_at_k": 0.5,
+      "passage_mrr_at_k": 0.0,
+      "passage_ndcg_at_k": 0.26406812257259094,
+      "evidence_coverage_at_k": 0.5
+    },
+    "kt-020": {
+      "passage_recall_at_k": 0.0,
+      "passage_mrr_at_k": 0.0,
+      "passage_ndcg_at_k": 0.0,
+      "evidence_coverage_at_k": 0.0
+    },
+    "kt-022": {
+      "passage_recall_at_k": 0.0,
+      "passage_mrr_at_k": 0.0,
+      "passage_ndcg_at_k": 0.0,
+      "evidence_coverage_at_k": 0.0
+    },
+    "kt-023": {
+      "passage_recall_at_k": 0.0,
+      "passage_mrr_at_k": 0.0,
+      "passage_ndcg_at_k": 0.0,
+      "evidence_coverage_at_k": 0.0
+    },
+    "kt-024": {
+      "passage_recall_at_k": 1.0,
+      "passage_mrr_at_k": 1.0,
+      "passage_ndcg_at_k": 0.8503449055347546,
+      "evidence_coverage_at_k": 1.0
+    }
+  },
+  "decision": "exploratory development evidence; no automatic production promotion"
+}
