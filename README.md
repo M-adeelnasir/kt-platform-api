@@ -50,9 +50,9 @@ It's aimed at any knowledge-worker team (engineering, product, data, sales, HR),
 - **Abstention → gap loop** — questions the oracle *couldn't* answer become the next interview.
 - **Insights** — workspace dashboard, usage analytics, and an org-wide **knowledge-risk
   (bus-factor)** view that flags single points of failure before they leave.
-- **Eval harness** — a golden Q&A set over a fixture corpus scores groundedness, citation
-  correctness, abstention, and retrieval recall, so retrieval/prompt/model changes don't silently
-  regress answer quality.
+- **Evaluation** — fixture Q&A checks abstention, substring fact coverage, citation presence, and
+  document hit rate. A retrieval-only runner records document-level Recall, Precision, MRR,
+  nDCG, and timings. These proxies do not establish claim support or citation correctness.
 - **Multi-tenant seam from day one** — every row carries a `workspace_id` and vectors live in one
   namespace, so single-workspace → multi-org later is additive, not a rewrite.
 
@@ -66,8 +66,20 @@ Next.js frontend ──HTTPS──▶ FastAPI backend ──▶ Postgres (domain
 ```
 
 Models sit behind `LLMProvider` / `Embedder` interfaces — the MVP runs free/local on Ollama
-(`qwen2.5:7b` + `nomic-embed-text`), and swapping to a hosted model (OpenAI/Anthropic) is an
-adapter change with no re-indexing.
+(`qwen2.5:7b` + `nomic-embed-text`). Changing the generation model is an adapter change.
+Changing the embedding model requires re-embedding and a versioned index migration, even when
+the new model has the same vector dimension.
+
+## Engineering learning and development
+
+The [engineering roadmap](docs/engineering/README.md) connects retrieval, evaluation, evidence
+verification, developer tooling, and systems engineering to testable milestones in this repository.
+Start with [Lesson 1: the grounded-answer boundary](docs/engineering/01-grounded-answers.md).
+Then use [Lesson 2: retrieval evaluation](docs/engineering/02-retrieval-evaluation.md) and the
+[recorded dense baseline](docs/engineering/results/README.md).
+The [developer dataset lesson](docs/engineering/03-developer-dataset.md) introduces frozen source
+evidence and a 30-question benchmark with separate development and reserved test groups.
+The roadmap distinguishes implemented behavior from planned capabilities and measured results.
 
 ## Tech stack
 

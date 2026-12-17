@@ -1,0 +1,204 @@
+# KT engineering roadmap
+
+Updated: 2026-12-17. Starting checkout: `77ed967`.
+
+Build the ability to independently design, implement, evaluate, debug, and operate evidence-aware
+retrieval and developer tools. KT is our working system. Each milestone must improve an actual
+application path and produce something Adeel can explain and reproduce.
+
+Planning assumptions: 5–8 hours per week; comfortable with Python, tests, vectors, and retrieval
+basics. Emphasize engineering tradeoffs and failure analysis. This is a multi-month learning track;
+the earlier four-week proposal is not our delivery commitment. Re-estimate after two milestones.
+
+## Evidence and scope
+
+The supplied conversation contains Patric's messages and an earlier AI-generated repository review.
+Treat the messages as requirements evidence and the review as hypotheses until checked. This plan
+uses the local backend checkout; the other repositories have not been independently reviewed here.
+The first document-level fixture baseline is now recorded; no retrieval improvement, model
+superiority, hiring outcome, or production readiness is established.
+
+Patric explicitly asked for six retrieval improvements. His later message identifies developer
+tools, multidimensional discovery, provenance, claims, orchestrators, skills, and IDE-grade tooling
+as his company's focus. The developer-tool milestones below are our interpretation of that focus,
+not an internal Pixiray specification. Continue KT's knowledge-transfer product while building
+reusable retrieval and evidence components underneath it.
+
+## Verified starting point
+
+| Area | Observation at the starting checkout | Consequence |
+| --- | --- | --- |
+| Live retrieval | `ai/rag.py:retrieve` embeds one query and asks the vector store for top 8, filtered by KB in the workspace namespace | No lexical branch, fusion, or reranker in the live path |
+| Embeddings | `ai/embedder.py` uses Nomic document/query prefixes; `config/settings.py` defaults to `nomic-embed-text:latest`, dimension 768 | Preserve the baseline; pin its artifact/version before comparing models |
+| Batching | `core/ingest.py` already embeds a document's chunks in one call | Add bounded batches, cache keys, validation, and measurements; batching is not entirely missing |
+| Chunking | Ingestion calls the 450-word, 68-word-overlap window in `ai/chunking.py`; alternatives live in `ai/chunkers.py` | An experimental chunker is not yet a production choice |
+| Grounding | Malformed JSON returns uncited raw text with `abstained=False`; citation types are coerced; person context assumes ownership | Milestone 0 fixes the response boundary and removes that attribution assumption |
+| Evaluation | 14 ordinary and 15 hard fixture questions; `evals/run.py` runs the ordinary set, `evals/ab_chunking.py` runs the hard set | 29 available questions does not mean one 29-question evaluation |
+| Eval/live parity | `evals/harness.py` builds its own in-memory dense retrieval; only generation is shared with the live path | Share retrieval logic, then add adapter integration tests |
+| Metrics | Existing `retrieval_recall` is an expected-document hit rate; fact coverage uses substrings; citation rate checks presence | These do not establish passage recall, ranking quality, or claim support |
+| Source refresh | `core/connectors.py:sync_source` skips an existing external ID | Changed content can remain stale; update/delete/version behavior needs tests |
+| GitHub ingestion | `connectors/github.py` imports activity, issues, PRs, and READMEs rather than source files | A repository snapshot and symbol index are new capabilities |
+| Provenance | `Document`/`Chunk` store IDs, text, URL/title, and ordinal, but no commit/line/symbol identity | Add immutable source references before claiming precise code citations |
+| Isolation/auth | Vector namespaces and scoped DB repositories exist; `app/deps.py` resolves a seeded default member | Preserve scoping and test it; real identity and authorization remain needed for shared deployment |
+
+## Complete coverage of Patric's six requests
+
+| Explicit request | Milestones | Evidence required |
+| --- | --- | --- |
+| MTEB shortlist → own benchmark → documented model decision | 1, 2 | Task-specific shortlist, pinned models, held-out results, latency/memory/dimension/cost table, decision record |
+| BM25/sparse + dense → RRF → cross-encoder in production | 3, 4 | Same retrieval engine exercised by API and evaluator; dense/lexical/hybrid/reranked ablations |
+| Parent/child retrieval + title/section context | 5 | Original evidence preserved, context budget enforced, parent expansion and boundary tests, measured comparison |
+| Recall plus MRR/nDCG and a larger golden set | 1 and every later milestone | Passage-level relevance judgments, graded relevance, frozen splits, per-category results |
+| Citation entailment rather than cosine similarity | 7 | Claim/evidence labels, contradiction and negation tests, calibrated NLI decision, separate code checks |
+| Batch/cache embeddings, HNSW/quantization study, p50/p95 | 2, 8 | Cache correctness, bounded batches, stage traces, cold/warm load report, supported index tuning experiments |
+
+## How we work together
+
+Use the same loop for each milestone:
+
+1. **Frame:** choose one real developer question or failure; write the acceptance criteria first.
+2. **Explain:** Adeel describes the current path, options, expected tradeoffs, and a prediction.
+3. **Design:** draw the interfaces/data flow and choose the smallest useful vertical slice.
+4. **Build:** implement together in KT; preserve workspace/KB boundaries and migration compatibility.
+5. **Challenge:** test malformed inputs, unavailable dependencies, stale data, and relevant isolation cases.
+6. **Measure:** compare against a pinned baseline; report regressions and uncertainty as well as wins.
+7. **Document:** record commands, environment, results, decision, alternatives, and remaining limitations.
+8. **Teach back:** Adeel explains the design, reads a trace, diagnoses a failure, and makes a small change.
+
+Automated checks passing and understanding the topic are separate completion gates. A useful weekly
+budget is 1–2 hours of design/reading, 2–3 hours of implementation, 1–2 hours of testing/reporting,
+with any remaining time for review. Finish one milestone before adding another major subsystem.
+
+## Milestones in dependency order
+
+| ID | Learn and decide | Implementation in KT | Completion gate |
+| --- | --- | --- | --- |
+| 0 — Trust boundary | Schema validity vs reference validity vs semantic support; fail-closed behavior vs availability | Strict grounded-output parsing; safe abstention; explicit-evidence attribution prompt; regression tests | Invalid outputs never surface as answered claims; valid answers still work; explain why this cannot prove support |
+| 1 — Evaluation foundation | Hit rate vs recall; MRR vs nDCG; qrels, leakage, reproducibility | Stable evidence IDs; pure ranking metrics; retrieval-only runner; shared retrieval entry point used by live API and eval | Hand-calculated metric cases pass; current dense baseline recorded; one live-path integration test; initial 30 reviewed developer questions |
+| 2 — Model selection | MTEB/CoIR task fit; prefixes/tokenization; dimension, resources, licensing, cost, migration | Benchmark current Nomic plus a small dated shortlist; separate reranker shortlist; pin artifacts; validate vectors and batch sizes | ADR chooses models using local quality/latency/cost evidence; migration and rollback tested; no winner assumed |
+| 3 — Hybrid candidates | BM25 tokenization, identifier splitting, exact symbols, RRF rank constant vs result count | Scoped lexical search + dense search + deterministic RRF; retain original query and identifiers; bounded candidate counts | BM25-only, dense-only, and fused results reported; identifier/negation tests; no cross-KB/workspace results from either branch |
+| 4 — Production reranking | Bi-encoder vs cross-encoder; candidate recall ceiling; truncation, latency, failures | Rerank fused candidates in live retrieval; configurable enablement and budgets; explicit timeout/unavailability behavior | Eval and live request both exercise reranker; passage evidence stays traceable; quality/latency ablation justifies default |
+| 5 — Structured context | Child precision vs parent context; section paths; tokenizer budgets; code boundaries | Contextual title/section headers for search; parent IDs and bounded expansion; Python AST-aware code chunks after snapshot import exists | Original source is unchanged; boundary and parent tests; compare windows, context headers, expansion, and code chunks separately |
+| 6 — Provenance and freshness | Evidence identity, commit consistency, idempotency, updates/deletes, DB/vector consistency | Read-only allowlisted repository snapshot ingestion; commit/blob/path/line metadata; incremental change detection; retry/reconciliation strategy | Update/delete/rename/retry tests; exact source retrieval at indexed commit; stale versions cannot silently support current claims |
+| 7 — Claims and verification | Relevance vs entailment; premise/hypothesis order; neutral vs contradicted; calibrated abstention | Atomic claims tied to exact evidence; NLI for prose; symbol/source checks and isolated tests for code behavior; supported/contradicted/insufficient status | Negation/numeric/version/ownership challenge set; citation support precision and coverage; error analysis; never call NLI a proof of code execution |
+| 8 — Performance and operation | Tail latency, load, cache invalidation, ANN recall, quantization tradeoffs, service budgets | Bounded embedding batches/cache; stage timing and traces; retrieval-only and full-answer load runs; supported ANN tuning | p50/p95 with request count, concurrency, failures, hardware, corpus size and cache state; quality/resource tradeoff report |
+| 9 — Developer discovery | Definitions vs references; lexical matches vs resolved symbols; static-analysis limits; multi-hop evidence | Python symbol index, imports and bounded dependency traversal; code/docs/history filters; query routing/decomposition only where evaluated | Answer cross-file developer questions at one revision; ambiguous/dynamic references marked; hard-case evidence coverage measured |
+| 10 — Agent interfaces | MCP contracts, CLI/API ergonomics, tool budgets, pagination, cancellation, access control | Read-only `search_code`, `get_source`, `find_symbol`, then bounded `find_references` and history tools; CLI/API share engine | One coding-agent integration demo; schema/error/timeout/isolation tests; exact versioned source and bounded output |
+| 11 — Orchestration and skills | Deterministic flow vs agent routing; state, retries, resumability, evaluation of tool use | One small developer investigation workflow; typed state and evidence ledger; bounded steps; reusable instructions with tool contracts | Resume/retry/cancel tests; observable traces; compare to simpler workflow; no uncontrolled tool execution |
+| 12 — Delivery and independence | CI, reproducible environments, threat boundaries, incident debugging, technical communication | CI for lint/types/unit tests; service integration gates; explicit auth before shared deployment; reproducible demo and report | Clean-checkout instructions work; full requirement traceability; Adeel can reproduce results, diagnose failures, and defend decisions |
+
+Dependencies: 0 → 1 → 2 → 3 → 4. Design provenance in 1; complete snapshot import in 6 before
+the code-specific part of 5. Milestones 5–7 may need small interleaved slices. Start timing in 1,
+not only at 8. Isolation, typing, tests, migrations, and observability apply throughout.
+
+## Evaluation design before optimizing
+
+Preserve the existing fixture sets for regression checks. Build a separate developer dataset from
+a pinned KT snapshot; it must include questions with several relevant passages, plausible
+distractors, unanswerable requests, and conflicting or outdated versions. Start with 30 reviewed
+questions to debug the runner, then grow toward 100–150 carefully reviewed questions. This is an
+initial target, not a claim that 150 questions establish broad reliability.
+
+Each item needs a question ID, category, source revision, answerability, expected claims, stable
+evidence spans, and relevance judgments (for example 0 irrelevant, 1 useful, 2 directly answering).
+Use span overlap or stable source IDs to map relevance across different chunkers; chunk ordinals
+alone are not comparable after rechunking. Questions used to design the system belong in the
+development split. Group related questions/near duplicates by topic or source when splitting.
+Reserve a test split before model tuning; report split sizes and keep test judgments out of tuning.
+Any LLM-generated questions require human evidence review. Unjudged candidates are not known
+negatives; pool and review candidates from all compared retrievers.
+
+Report these separately:
+
+- **Retrieval:** Recall@k over all labeled relevant evidence; Precision@k; MRR@k (first relevant
+  rank, zero for no hit); graded nDCG@k. Fix duplicate handling, tie breaking, and no-relevant-item
+  policy in the metric specification. Exclude unanswerable items from ranking averages and report
+  their count; evaluate their abstention separately. Keep the existing document hit rate named.
+- **Answering:** claim-level supported citation precision, supported-claim coverage, unsupported
+  claim rate, and abstention precision/recall. Citation presence and substring coverage remain
+  diagnostic proxies. For precision, define abstention as the positive class and publish counts.
+- **Systems:** ingestion throughput; embedding/reranking resource usage and cost; retrieval-only
+  and complete-answer p50/p95; failure/timeout rate; cold/warm behavior and concurrent load.
+
+Freeze corpus, split, prompt, generation settings, candidate budget, and hardware for comparable
+experiments. Change one component at a time; include dense-only, lexical-only, RRF, reranking,
+context headers, and parent expansion ablations. Record query-level outputs, stage latency,
+configuration, git revision, model identifiers/digests, vector dimension, corpus hash, and command.
+Use paired per-question comparisons and uncertainty estimates when drawing conclusions from a
+small sample. A more complex pipeline may lose: preserve the evidence and explain why.
+
+Before each experiment, set a quality floor and latency/resource budget using the measured baseline
+and actual deployment constraints. Choose on the resulting quality/cost/latency frontier rather than
+inventing a universal target or summing unrelated metrics into a single winner score.
+
+## Important engineering decisions to defer until evidence exists
+
+- Keep the vector-store interface while evaluating lexical retrieval choices; no migration is
+  preselected. An in-memory lexical prototype can teach the algorithm, but production integration
+  needs an index update strategy, scoping, and a scale test.
+- Do not assume a `latest` model tag is reproducible. Record a resolved digest/version, prefixes,
+  tokenizer, normalization, distance metric, truncation policy, and model license. Different
+  embedding spaces cannot be mixed even when dimensions match.
+- An embedding cache key must include normalized input, task/prefix, model version, and relevant
+  configuration. Tenant-sensitive data needs scoped storage and deletion behavior. Query caches
+  additionally need corpus/index-version awareness.
+- Study HNSW parameters and quantization with an exact-search reference on a backend that exposes
+  those controls. First check what our chosen managed service supports. If a control is unavailable,
+  document that and use an isolated experimental backend; do not claim a Pinecone tuning result.
+- Start with deterministic query handling that preserves identifiers. Test rewrites and multi-hop
+  planning against the original-query baseline, with call/time budgets and evidence provenance.
+- Start symbol intelligence with Python and label unresolved/dynamic references. AST parsing alone
+  does not deliver language-server-quality reference resolution.
+- Retrieved text/code is untrusted data. Index only allowed sources; keep secrets/generated files
+  out of repository ingestion; enforce scope in every retrieval branch and source-fetch tool.
+- Test execution for code claims needs explicit isolation, resource limits, and authorization.
+  Read-only discovery tools must not execute arbitrary retrieved code.
+
+## Progress and next session
+
+- [x] Read Patric's messages and distinguish them from the prior review.
+- [x] Inspect the local live path, evaluation path, connectors, settings, and test structure.
+- [x] Write this coverage map and the first implementation walkthrough.
+- [x] Implement the milestone 0 parser/prompt change and regression cases.
+- [x] Record successful lint, typing, and test checks for milestone 0: 35 tests pass, mypy passes
+  for 73 source files, and repository-wide Ruff passes. See the lesson for commands and limits.
+- [ ] Adeel's milestone 0 teach-back and review exercise.
+- [x] Implement tested ranking metrics with explicit duplicate, unjudged, and no-positive policies.
+- [x] Share dense candidate search between the live path and evaluations; add a scoped live-path
+  contract test with stubbed DB hydration (not a Postgres/Pinecone integration test).
+- [x] Add retrieval-only reports and rename the legacy document hit rate correctly.
+- [x] Record four real Nomic fixture baselines at k=1/3; document corpus saturation and misses.
+- [x] Validate this slice: 68 tests pass; Ruff passes; mypy passes for 78 source files.
+- [ ] Adeel's metric-policy review and lesson 2 teach-back.
+- [x] Implement the strict developer dataset schema with hashed frozen sources and exact span labels.
+- [x] Author 30 source-checked questions over 54 files / 79 passages; reserve six grouped test
+  questions and run only development queries. Independent human label review remains pending.
+- [x] Validate this implementation slice: 91 tests pass; Ruff passes; mypy passes for 82 source files.
+- [ ] Independently review the developer labels, missing evidence, and relevance grades.
+- [x] Record the passage-level developer baseline: Recall@5 0.7083, MRR@5 0.6433,
+  nDCG@5 0.6176, annotated evidence coverage@5 0.7167 over 20 scored development questions.
+
+Next implementation: model-selection profiles and controlled embedding experiments. Review
+[Lesson 3](03-developer-dataset.md), the [development labels](developer-v1-review.md), and the
+[recorded baseline](results/README.md) before drawing model-selection conclusions. Independent
+review, dataset expansion, and learning gates remain open; the six reserved test questions must
+remain outside development tuning.
+
+For reconsideration, prepare a reproducible repository, an honest before/after report with
+tradeoffs, a documented model decision, exact revision-linked evidence for a hard developer
+question, and a coding-agent tool demo. The full curriculum need not be finished before sharing
+a substantial measured milestone. Keep the supplied personal conversation out of public docs.
+
+## Primary reading, checked 2026-12-08
+
+- [MTEB project](https://github.com/embeddings-benchmark/mteb): use task-specific evaluation to
+  inform a shortlist, then make the deployment decision on our own data.
+- [CoIR project](https://github.com/CoIR-team/coir): code retrieval tasks relevant to developer
+  questions; these complement our repository-specific judgments.
+- [Qdrant's hybrid-search explanation](https://qdrant.tech/course/essentials/day-3/hybrid-search/):
+  RRF combines ranks rather than directly comparing dense and lexical scores. This is a concept
+  reference, not a decision to replace our vector backend.
+- [Anthropic's contextual retrieval study](https://www.anthropic.com/research/contextual-retrieval):
+  contextual embeddings/BM25 and reranking as experiments to reproduce locally, not promised gains.
+- [MCP tools specification](https://modelcontextprotocol.io/specification/latest/server/tools):
+  discoverable tools and input/output contracts; pin a compatible SDK/protocol version when building.

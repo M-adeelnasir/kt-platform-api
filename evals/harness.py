@@ -7,7 +7,7 @@ strategies against the same golden set.
 
 Metrics (deterministic, no LLM judge):
 - abstention accuracy: answerable -> answered, unanswerable -> abstained
-- retrieval recall: did the expected source document get retrieved
+- document hit rate: did the expected source document get retrieved
 - fact coverage: fraction of expected key facts present in the answer (groundedness proxy)
 - citation rate: answerable answers that cite at least one source
 """
@@ -18,8 +18,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from ai.chunking import chunk_text
+from ai.embedder import Embedder
 from ai.providers import get_embedder
 from ai.rag import ContextChunk, generate_grounded_answer
+from ai.retrieval import retrieve_candidates
 from evals.corpus import CORPUS, FixtureDoc
 from evals.golden import GOLDEN, GoldenQ
 from vector.client import InMemoryVectorStore, VectorRecord
@@ -45,10 +47,9 @@ class QResult:
     answer: str
 
 
-def _build_index(
-    chunker: Chunker, corpus: list[FixtureDoc]
+def build_fixture_index(
+    chunker: Chunker, corpus: list[FixtureDoc], embedder: Embedder
 ) -> tuple[InMemoryVectorStore, dict[str, ContextChunk]]:
-    embedder = get_embedder()
     store = InMemoryVectorStore()
     id_map: dict[str, ContextChunk] = {}
     for doc in corpus:
@@ -74,12 +75,13 @@ def run_eval(
     golden: list[GoldenQ] | None = None,
 ) -> list[QResult]:
     embedder = get_embedder()
-    store, id_map = _build_index(chunker, corpus or CORPUS)
+    store, id_map = build_fixture_index(chunker, CORPUS if corpus is None else corpus, embedder)
 
     results: list[QResult] = []
-    for g in golden or GOLDEN:
-        qvec = embedder.embed_query(g.question)
-        matches = store.query(NS, qvec, top_k=top_k)
+    for g in GOLDEN if golden is None else golden:
+        matches = retrieve_candidates(
+            g.question, embedder=embedder, store=store, namespace=NS, top_k=top_k
+        )
         ctx = [id_map[m.id] for m in matches if m.id in id_map]
         ans = generate_grounded_answer(g.question, ctx)
 
@@ -118,7 +120,7 @@ def summarize(results: list[QResult]) -> dict[str, float]:
 
     return {
         "abstention_accuracy": pct(sum(r.abstention_correct for r in results), len(results)),
-        "retrieval_recall": pct(sum(bool(r.retrieval_hit) for r in with_expect), len(with_expect)),
+        "document_hit_rate": pct(sum(bool(r.retrieval_hit) for r in with_expect), len(with_expect)),
         "fact_coverage": pct(fact_found, fact_total),
         "citation_rate": pct(sum(r.citations > 0 for r in answerable), len(answerable)),
     }

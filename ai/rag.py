@@ -8,14 +8,15 @@ downstream; the eval harness (later) measures how well it holds.
 
 from __future__ import annotations
 
-import json
 import logging
 import uuid
 from dataclasses import dataclass
 
+from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy.orm import Session
 
 from ai.providers import get_embedder, get_llm
+from ai.retrieval import retrieve_candidates
 from ai.types import Citation, GroundedAnswer, LLMMessage
 from data.models import Workspace
 from data.repositories import (
@@ -35,6 +36,8 @@ _SYSTEM_PROMPT = (
     "numbered context passages provided. Do not use any outside or prior knowledge.\n"
     "- If the context does not contain enough information to answer, you MUST abstain.\n"
     "- Cite the passages you used by their numbers.\n"
+    "- Attribute authorship, ownership, and contributions only when a passage explicitly "
+    "supports the attribution. Access to an account is not proof of authorship or ownership.\n"
     "Respond with a JSON object of exactly this shape:\n"
     '{"answer": string, "citations": number[], "abstained": boolean}\n'
     'When abstaining, set "abstained" true, "citations" to [], and let "answer" briefly say '
@@ -60,10 +63,11 @@ def retrieve(
     query: str,
     top_k: int = TOP_K,
 ) -> list[RetrievedChunk]:
-    vector = get_embedder().embed_query(query)
-    matches = get_vector_store().query(
-        workspace.pinecone_namespace,
-        vector=vector,
+    matches = retrieve_candidates(
+        query,
+        embedder=get_embedder(),
+        store=get_vector_store(),
+        namespace=workspace.pinecone_namespace,
         top_k=top_k,
         metadata_filter={"knowledge_base_id": str(knowledge_base_id)},
     )
@@ -119,15 +123,11 @@ def _build_context(chunks: list[ContextChunk]) -> str:
 def _system_prompt(subject: str | None) -> str:
     prompt = _SYSTEM_PROMPT
     if subject:
-        # Single-person KB: every source was collected from this person's accounts/tools, so
-        # "who did/wrote/owns/worked on X" is this person unless a passage credits someone else.
         prompt += (
-            f"\n\nIMPORTANT CONTEXT: this knowledge base captures the work and knowledge of "
-            f"{subject}. All passages were collected from {subject}'s own accounts and tools "
-            f"(their documents, emails, code, commit messages, and pull requests). When the "
-            f"question asks who did, wrote, built, owns, or worked on something the passages "
-            f"describe, the answer is {subject}, unless a passage explicitly credits a different "
-            f"person. People who only reviewed or are merely mentioned are NOT the author."
+            f"\n\nThis knowledge base concerns {subject}. Sources collected from their "
+            "connected accounts may include work by other people. If the passages do not "
+            "establish who authored, owns, or contributed to something, abstain from that "
+            "attribution."
         )
     return prompt
 
@@ -138,8 +138,8 @@ def generate_grounded_answer(
     """The grounded-answers contract, independent of the database (plan §7).
 
     Given the retrieved context, produce {answer, citations, abstained} using ONLY that context.
-    `subject` (the knowledge base's person) lets the oracle attribute "who" questions correctly
-    in a single-person KB. Reused by both the live oracle path and the eval harness.
+    `subject` identifies the knowledge base's person; it is not evidence of authorship.
+    Reused by both the live oracle path and the eval harness.
     """
     if not context:
         return GroundedAnswer(
@@ -190,37 +190,56 @@ def answer_question(
     return result
 
 
+class _AnswerPayload(BaseModel):
+    """Strict model-output schema; valid references still do not prove claim support."""
+
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    answer: str
+    citations: list[int]
+    abstained: bool
+
+
+def _abstain() -> GroundedAnswer:
+    return GroundedAnswer(
+        answer="I could not produce a verified answer from the available sources.",
+        citations=[],
+        abstained=True,
+    )
+
+
 def _parse_answer(raw_text: str, chunks: list[ContextChunk]) -> GroundedAnswer:
     try:
-        data = json.loads(raw_text)
-    except json.JSONDecodeError:
-        # Model didn't return valid JSON; treat the text as the answer with no citations.
-        logger.warning("grounded answer was not valid JSON; returning unparsed text")
-        return GroundedAnswer(answer=raw_text.strip(), citations=[], abstained=False)
+        data = _AnswerPayload.model_validate_json(raw_text)
+    except ValidationError:
+        logger.warning("grounded answer rejected: invalid response schema")
+        return _abstain()
 
-    abstained = bool(data.get("abstained", False))
-    answer_text = str(data.get("answer", "")).strip()
+    if data.abstained:
+        return _abstain()
+
+    answer_text = data.answer.strip()
+    if (
+        not answer_text
+        or not data.citations
+        or any(idx < 1 or idx > len(chunks) for idx in data.citations)
+    ):
+        logger.warning("grounded answer rejected: empty answer or invalid citation references")
+        return _abstain()
+
     citations: list[Citation] = []
-    for idx in data.get("citations", []) or []:
-        try:
-            pos = int(idx)
-        except (TypeError, ValueError):
-            continue
-        if 1 <= pos <= len(chunks):
-            c = chunks[pos - 1]
-            citations.append(
-                Citation(
-                    chunk_id=str(c.chunk_id),
-                    document_id=str(c.document_id),
-                    title=c.title,
-                    url=c.url,
-                    snippet=c.text[:240],
-                )
+    for idx in dict.fromkeys(data.citations):
+        c = chunks[idx - 1]
+        citations.append(
+            Citation(
+                chunk_id=str(c.chunk_id),
+                document_id=str(c.document_id),
+                title=c.title,
+                url=c.url,
+                snippet=c.text[:240],
             )
-    # If the model cited nothing and didn't abstain, it likely guessed — abstain defensively.
-    if not citations and not abstained:
-        abstained = True
-    return GroundedAnswer(answer=answer_text, citations=citations, abstained=abstained)
+        )
+    return GroundedAnswer(answer=answer_text, citations=citations, abstained=False)
 
 
 def _log(

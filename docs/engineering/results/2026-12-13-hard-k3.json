@@ -1,0 +1,435 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-13T11:50:09.276990+00:00",
+  "dataset": "hard",
+  "dataset_sha256": "44eb2277324e19c22f2c7ddd7207c9c7bdb8c5ac4af6509ee618597866782b6a",
+  "git_revision": "77ed9677e94d31da02edcf2b724af0ec547dec1f",
+  "working_tree_dirty": true,
+  "implementation_sha256": "aa7251500cfb3b955ba1928a3c103eb0ce2f1d468568cc46d0a44da13f58f790",
+  "python": "3.12.10",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "embed_model": "nomic-embed-text:latest",
+  "embed_model_digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+  "embed_dim": 768,
+  "query_prefix": "search_query: ",
+  "document_prefix": "search_document: ",
+  "chunker": {
+    "name": "word_window",
+    "words": 450,
+    "overlap": 68
+  },
+  "retriever": "dense_cosine_exact_in_memory",
+  "judgment_unit": "document",
+  "judgment_limits": "one expected document per answerable question; others unjudged",
+  "latency_scope": "serial query embedding + exact search + document mapping; no generation",
+  "summary": {
+    "questions": 15,
+    "scored_questions": 13,
+    "unanswerable_excluded": 2,
+    "document_recall_at_k": 1.0,
+    "document_precision_at_k": 0.3333333333333333,
+    "document_mrr_at_k": 0.8717948717948718,
+    "document_ndcg_at_k": 0.9047584236263781,
+    "unjudged_document_slots": 32,
+    "retrieval_p50_ms": 41.41970002092421,
+    "retrieval_p95_ms": 48.43019996769726
+  },
+  "report": {
+    "top_k": 3,
+    "corpus_documents": 3,
+    "indexed_chunks": 3,
+    "index_ms": 2949.1119000595063,
+    "results": [
+      {
+        "question": "What port does the auth-service run on?",
+        "answerable": true,
+        "expected_document": "platform-handbook",
+        "ranked_chunks": [
+          "platform-handbook:0",
+          "decisions-and-gotchas:0",
+          "ops-and-incidents:0"
+        ],
+        "ranked_documents": [
+          "platform-handbook",
+          "decisions-and-gotchas",
+          "ops-and-incidents"
+        ],
+        "retrieval_ms": 43.21089992299676,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "How long are auth JWT access tokens valid?",
+        "answerable": true,
+        "expected_document": "platform-handbook",
+        "ranked_chunks": [
+          "platform-handbook:0",
+          "decisions-and-gotchas:0",
+          "ops-and-incidents:0"
+        ],
+        "ranked_documents": [
+          "platform-handbook",
+          "decisions-and-gotchas",
+          "ops-and-incidents"
+        ],
+        "retrieval_ms": 39.580299984663725,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "Which Redis database stores auth sessions?",
+        "answerable": true,
+        "expected_document": "platform-handbook",
+        "ranked_chunks": [
+          "platform-handbook:0",
+          "decisions-and-gotchas:0",
+          "ops-and-incidents:0"
+        ],
+        "ranked_documents": [
+          "platform-handbook",
+          "decisions-and-gotchas",
+          "ops-and-incidents"
+        ],
+        "retrieval_ms": 40.34830001182854,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "What Elasticsearch index does catalog-search use?",
+        "answerable": true,
+        "expected_document": "platform-handbook",
+        "ranked_chunks": [
+          "decisions-and-gotchas:0",
+          "ops-and-incidents:0",
+          "platform-handbook:0"
+        ],
+        "ranked_documents": [
+          "decisions-and-gotchas",
+          "ops-and-incidents",
+          "platform-handbook"
+        ],
+        "retrieval_ms": 41.99890000745654,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 0.3333333333333333,
+          "ndcg": 0.5
+        }
+      },
+      {
+        "question": "What is the product catalog cache TTL?",
+        "answerable": true,
+        "expected_document": "platform-handbook",
+        "ranked_chunks": [
+          "decisions-and-gotchas:0",
+          "platform-handbook:0",
+          "ops-and-incidents:0"
+        ],
+        "ranked_documents": [
+          "decisions-and-gotchas",
+          "platform-handbook",
+          "ops-and-incidents"
+        ],
+        "retrieval_ms": 37.785500055179,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 0.5,
+          "ndcg": 0.6309297535714575
+        }
+      },
+      {
+        "question": "How many times does paygate retry a failed charge?",
+        "answerable": true,
+        "expected_document": "platform-handbook",
+        "ranked_chunks": [
+          "platform-handbook:0",
+          "ops-and-incidents:0",
+          "decisions-and-gotchas:0"
+        ],
+        "ranked_documents": [
+          "platform-handbook",
+          "ops-and-incidents",
+          "decisions-and-gotchas"
+        ],
+        "retrieval_ms": 41.82059993036091,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "What is the gateway's per-API-key rate limit?",
+        "answerable": true,
+        "expected_document": "platform-handbook",
+        "ranked_chunks": [
+          "platform-handbook:0",
+          "decisions-and-gotchas:0",
+          "ops-and-incidents:0"
+        ],
+        "ranked_documents": [
+          "platform-handbook",
+          "decisions-and-gotchas",
+          "ops-and-incidents"
+        ],
+        "retrieval_ms": 45.38920009508729,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "What caused incident INC-4471?",
+        "answerable": true,
+        "expected_document": "ops-and-incidents",
+        "ranked_chunks": [
+          "ops-and-incidents:0",
+          "decisions-and-gotchas:0",
+          "platform-handbook:0"
+        ],
+        "ranked_documents": [
+          "ops-and-incidents",
+          "decisions-and-gotchas",
+          "platform-handbook"
+        ],
+        "retrieval_ms": 39.946099976077676,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "What was the root cause of the auth token storm (INC-4502)?",
+        "answerable": true,
+        "expected_document": "ops-and-incidents",
+        "ranked_chunks": [
+          "decisions-and-gotchas:0",
+          "ops-and-incidents:0",
+          "platform-handbook:0"
+        ],
+        "ranked_documents": [
+          "decisions-and-gotchas",
+          "ops-and-incidents",
+          "platform-handbook"
+        ],
+        "retrieval_ms": 48.43019996769726,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 0.5,
+          "ndcg": 0.6309297535714575
+        }
+      },
+      {
+        "question": "How do you roll back a production deploy?",
+        "answerable": true,
+        "expected_document": "ops-and-incidents",
+        "ranked_chunks": [
+          "ops-and-incidents:0",
+          "decisions-and-gotchas:0",
+          "platform-handbook:0"
+        ],
+        "ranked_documents": [
+          "ops-and-incidents",
+          "decisions-and-gotchas",
+          "platform-handbook"
+        ],
+        "retrieval_ms": 40.66150006838143,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "Why did we choose Kong for the gateway?",
+        "answerable": true,
+        "expected_document": "decisions-and-gotchas",
+        "ranked_chunks": [
+          "decisions-and-gotchas:0",
+          "platform-handbook:0",
+          "ops-and-incidents:0"
+        ],
+        "ranked_documents": [
+          "decisions-and-gotchas",
+          "platform-handbook",
+          "ops-and-incidents"
+        ],
+        "retrieval_ms": 38.47009991295636,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "What is the gotcha with notifier email templates?",
+        "answerable": true,
+        "expected_document": "decisions-and-gotchas",
+        "ranked_chunks": [
+          "decisions-and-gotchas:0",
+          "platform-handbook:0",
+          "ops-and-incidents:0"
+        ],
+        "ranked_documents": [
+          "decisions-and-gotchas",
+          "platform-handbook",
+          "ops-and-incidents"
+        ],
+        "retrieval_ms": 40.15689995139837,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "Are auth refresh tokens revoked when a user changes their password?",
+        "answerable": true,
+        "expected_document": "decisions-and-gotchas",
+        "ranked_chunks": [
+          "decisions-and-gotchas:0",
+          "platform-handbook:0",
+          "ops-and-incidents:0"
+        ],
+        "ranked_documents": [
+          "decisions-and-gotchas",
+          "platform-handbook",
+          "ops-and-incidents"
+        ],
+        "retrieval_ms": 41.41970002092421,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "What is the auth-service maintainer's phone number?",
+        "answerable": false,
+        "expected_document": null,
+        "ranked_chunks": [
+          "platform-handbook:0",
+          "decisions-and-gotchas:0",
+          "ops-and-incidents:0"
+        ],
+        "ranked_documents": [
+          "platform-handbook",
+          "decisions-and-gotchas",
+          "ops-and-incidents"
+        ],
+        "retrieval_ms": 46.318599954247475,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 0,
+          "returned_at_k": 3,
+          "unjudged_at_k": 3,
+          "recall": null,
+          "precision": null,
+          "reciprocal_rank": null,
+          "ndcg": null
+        }
+      },
+      {
+        "question": "What Kubernetes namespace does paygate run in?",
+        "answerable": false,
+        "expected_document": null,
+        "ranked_chunks": [
+          "platform-handbook:0",
+          "decisions-and-gotchas:0",
+          "ops-and-incidents:0"
+        ],
+        "ranked_documents": [
+          "platform-handbook",
+          "decisions-and-gotchas",
+          "ops-and-incidents"
+        ],
+        "retrieval_ms": 45.19839980639517,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 0,
+          "returned_at_k": 3,
+          "unjudged_at_k": 3,
+          "recall": null,
+          "precision": null,
+          "reciprocal_rank": null,
+          "ndcg": null
+        }
+      }
+    ]
+  }
+}

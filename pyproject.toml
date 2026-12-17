@@ -55,6 +55,8 @@ ignore = ["B008"]
 [tool.ruff.lint.per-file-ignores]
 # Fixture prose for the eval corpus — long natural-language lines are fine.
 "evals/corpus.py" = ["E501"]
+# Source-checked fixture questions, expected-claim prose, and exact source anchors.
+"evals/build_developer_dataset.py" = ["E501"]
 # Demo/fixture prose (pre-written knowledge artifacts) — long lines are fine.
 "scripts/seed_demo.py" = ["E501"]
 "scripts/seed_activity.py" = ["E501"]

@@ -1,0 +1,236 @@
+{
+  "$defs": {
+    "DeveloperQuestion": {
+      "additionalProperties": false,
+      "properties": {
+        "question_id": {
+          "minLength": 1,
+          "title": "Question Id",
+          "type": "string"
+        },
+        "group": {
+          "minLength": 1,
+          "title": "Group",
+          "type": "string"
+        },
+        "split": {
+          "enum": [
+            "dev",
+            "test"
+          ],
+          "title": "Split",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "lookup",
+            "behavior",
+            "configuration",
+            "architecture",
+            "debugging",
+            "unanswerable"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "question": {
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "answerable": {
+          "title": "Answerable",
+          "type": "boolean"
+        },
+        "expected_claims": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Expected Claims",
+          "type": "array"
+        },
+        "judgments": {
+          "items": {
+            "$ref": "#/$defs/SpanJudgment"
+          },
+          "title": "Judgments",
+          "type": "array"
+        },
+        "unanswerable_reason": {
+          "default": "",
+          "title": "Unanswerable Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question_id",
+        "group",
+        "split",
+        "category",
+        "question",
+        "answerable",
+        "expected_claims",
+        "judgments"
+      ],
+      "title": "DeveloperQuestion",
+      "type": "object"
+    },
+    "SourceFile": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "text",
+        "sha256"
+      ],
+      "title": "SourceFile",
+      "type": "object"
+    },
+    "SpanJudgment": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "start_line": {
+          "minimum": 1,
+          "title": "Start Line",
+          "type": "integer"
+        },
+        "end_line": {
+          "minimum": 1,
+          "title": "End Line",
+          "type": "integer"
+        },
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        },
+        "grade": {
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Grade",
+          "type": "integer"
+        },
+        "rationale": {
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "start_line",
+        "end_line",
+        "quote",
+        "grade",
+        "rationale"
+      ],
+      "title": "SpanJudgment",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "dataset_id": {
+      "title": "Dataset Id",
+      "type": "string"
+    },
+    "created_on": {
+      "title": "Created On",
+      "type": "string"
+    },
+    "parent_git_revision": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Parent Git Revision"
+    },
+    "working_tree_dirty": {
+      "title": "Working Tree Dirty",
+      "type": "boolean"
+    },
+    "snapshot_sha256": {
+      "title": "Snapshot Sha256",
+      "type": "string"
+    },
+    "review_status": {
+      "const": "agent_checked_human_review_pending",
+      "title": "Review Status",
+      "type": "string"
+    },
+    "reviewer": {
+      "title": "Reviewer",
+      "type": "string"
+    },
+    "words_per_chunk": {
+      "minimum": 1,
+      "title": "Words Per Chunk",
+      "type": "integer"
+    },
+    "overlap_words": {
+      "minimum": 0,
+      "title": "Overlap Words",
+      "type": "integer"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/SourceFile"
+      },
+      "minItems": 1,
+      "title": "Sources",
+      "type": "array"
+    },
+    "questions": {
+      "items": {
+        "$ref": "#/$defs/DeveloperQuestion"
+      },
+      "minItems": 1,
+      "title": "Questions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "dataset_id",
+    "created_on",
+    "parent_git_revision",
+    "working_tree_dirty",
+    "snapshot_sha256",
+    "review_status",
+    "reviewer",
+    "words_per_chunk",
+    "overlap_words",
+    "sources",
+    "questions"
+  ],
+  "title": "DeveloperDataset",
+  "type": "object"
+}

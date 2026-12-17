@@ -16,7 +16,7 @@ from evals.golden_hard import GOLDEN_HARD
 from evals.harness import Chunker, run_eval, summarize
 
 TOP_K = 3
-METRICS = ["abstention_accuracy", "retrieval_recall", "fact_coverage", "citation_rate"]
+METRICS = ["abstention_accuracy", "document_hit_rate", "fact_coverage", "citation_rate"]
 
 
 def _strategies() -> dict[str, Chunker]:

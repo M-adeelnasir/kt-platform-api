@@ -14,7 +14,7 @@ from evals.harness import QResult, run_eval, summarize
 
 THRESHOLDS = {
     "abstention_accuracy": 70.0,
-    "retrieval_recall": 70.0,
+    "document_hit_rate": 70.0,
     "fact_coverage": 60.0,
     "citation_rate": 70.0,
 }
@@ -24,10 +24,10 @@ def _row(r: QResult) -> str:
     kind = "ANS" if r.answerable else "UNANS"
     abst = "abstained" if r.abstained else "answered"
     ok = "ok " if r.abstention_correct else "BAD"
-    recall = "-" if r.retrieval_hit is None else ("hit" if r.retrieval_hit else "MISS")
+    hit = "-" if r.retrieval_hit is None else ("hit" if r.retrieval_hit else "MISS")
     facts = f"{r.facts_found}/{r.facts_total}" if r.answerable else "-"
     return (
-        f"  [{ok}] {kind:5} | {abst:9} | recall={recall:4} | facts={facts:4} | "
+        f"  [{ok}] {kind:5} | {abst:9} | doc={hit:4} | facts={facts:4} | "
         f"cites={r.citations} | {r.question[:54]}"
     )
 

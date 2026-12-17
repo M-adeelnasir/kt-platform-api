@@ -1,0 +1,409 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-13T11:49:45.337151+00:00",
+  "dataset": "ordinary",
+  "dataset_sha256": "11c047958ee5601daad8ea8f295b8a857de9d032c6f8f635d2e16efc18f7c9a2",
+  "git_revision": "77ed9677e94d31da02edcf2b724af0ec547dec1f",
+  "working_tree_dirty": true,
+  "implementation_sha256": "aa7251500cfb3b955ba1928a3c103eb0ce2f1d468568cc46d0a44da13f58f790",
+  "python": "3.12.10",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "embed_model": "nomic-embed-text:latest",
+  "embed_model_digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+  "embed_dim": 768,
+  "query_prefix": "search_query: ",
+  "document_prefix": "search_document: ",
+  "chunker": {
+    "name": "word_window",
+    "words": 450,
+    "overlap": 68
+  },
+  "retriever": "dense_cosine_exact_in_memory",
+  "judgment_unit": "document",
+  "judgment_limits": "one expected document per answerable question; others unjudged",
+  "latency_scope": "serial query embedding + exact search + document mapping; no generation",
+  "summary": {
+    "questions": 14,
+    "scored_questions": 11,
+    "unanswerable_excluded": 3,
+    "document_recall_at_k": 0.9090909090909091,
+    "document_precision_at_k": 0.303030303030303,
+    "document_mrr_at_k": 0.9090909090909091,
+    "document_ndcg_at_k": 0.9090909090909091,
+    "unjudged_document_slots": 32,
+    "retrieval_p50_ms": 43.11129997950047,
+    "retrieval_p95_ms": 68.62729997374117
+  },
+  "report": {
+    "top_k": 3,
+    "corpus_documents": 5,
+    "indexed_chunks": 5,
+    "index_ms": 2667.0889002270997,
+    "results": [
+      {
+        "question": "What time does the nightly reconciliation job run?",
+        "answerable": true,
+        "expected_document": "runbook",
+        "ranked_chunks": [
+          "runbook:0",
+          "gotchas:0",
+          "decisions:0"
+        ],
+        "ranked_documents": [
+          "runbook",
+          "gotchas",
+          "decisions"
+        ],
+        "retrieval_ms": 40.4165000654757,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "How do I re-run the billing reconciler for a specific day?",
+        "answerable": true,
+        "expected_document": "runbook",
+        "ranked_chunks": [
+          "runbook:0",
+          "gotchas:0",
+          "decisions:0"
+        ],
+        "ranked_documents": [
+          "runbook",
+          "gotchas",
+          "decisions"
+        ],
+        "retrieval_ms": 45.23309995420277,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "How many times does the reconciler retry a failed charge before giving up?",
+        "answerable": true,
+        "expected_document": "runbook",
+        "ranked_chunks": [
+          "runbook:0",
+          "gotchas:0",
+          "decisions:0"
+        ],
+        "ranked_documents": [
+          "runbook",
+          "gotchas",
+          "decisions"
+        ],
+        "retrieval_ms": 47.998499823734164,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "What is the reconciliation discrepancy tolerance?",
+        "answerable": true,
+        "expected_document": "runbook",
+        "ranked_chunks": [
+          "runbook:0",
+          "gotchas:0",
+          "decisions:0"
+        ],
+        "ranked_documents": [
+          "runbook",
+          "gotchas",
+          "decisions"
+        ],
+        "retrieval_ms": 60.73369993828237,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "What is the Stripe API rate limit?",
+        "answerable": true,
+        "expected_document": "gotchas",
+        "ranked_chunks": [
+          "gotchas:0",
+          "overview:0",
+          "decisions:0"
+        ],
+        "ranked_documents": [
+          "gotchas",
+          "overview",
+          "decisions"
+        ],
+        "retrieval_ms": 41.965800104662776,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "Which two Postgres tables are central to billing?",
+        "answerable": true,
+        "expected_document": "overview",
+        "ranked_chunks": [
+          "overview:0",
+          "decisions:0",
+          "runbook:0"
+        ],
+        "ranked_documents": [
+          "overview",
+          "decisions",
+          "runbook"
+        ],
+        "retrieval_ms": 42.56270010955632,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "Why was Stripe chosen over Adyen?",
+        "answerable": true,
+        "expected_document": "decisions",
+        "ranked_chunks": [
+          "decisions:0",
+          "overview:0",
+          "contacts:0"
+        ],
+        "ranked_documents": [
+          "decisions",
+          "overview",
+          "contacts"
+        ],
+        "retrieval_ms": 38.43270009383559,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "What does DLQ stand for?",
+        "answerable": true,
+        "expected_document": "contacts",
+        "ranked_chunks": [
+          "contacts:0",
+          "gotchas:0",
+          "decisions:0"
+        ],
+        "ranked_documents": [
+          "contacts",
+          "gotchas",
+          "decisions"
+        ],
+        "retrieval_ms": 42.81140002422035,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "Who is the Stripe technical account manager?",
+        "answerable": true,
+        "expected_document": "contacts",
+        "ranked_chunks": [
+          "contacts:0",
+          "overview:0",
+          "decisions:0"
+        ],
+        "ranked_documents": [
+          "contacts",
+          "overview",
+          "decisions"
+        ],
+        "retrieval_ms": 39.458399871364236,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "How many customers still use the pending_v1 invoice status?",
+        "answerable": true,
+        "expected_document": "gotchas",
+        "ranked_chunks": [
+          "gotchas:0",
+          "decisions:0",
+          "overview:0"
+        ],
+        "ranked_documents": [
+          "gotchas",
+          "decisions",
+          "overview"
+        ],
+        "retrieval_ms": 43.4111999347806,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 2,
+          "recall": 1.0,
+          "precision": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      {
+        "question": "What two jobs must never run at the same time, and why?",
+        "answerable": true,
+        "expected_document": "gotchas",
+        "ranked_chunks": [
+          "runbook:0",
+          "contacts:0",
+          "decisions:0"
+        ],
+        "ranked_documents": [
+          "runbook",
+          "contacts",
+          "decisions"
+        ],
+        "retrieval_ms": 49.56539999693632,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 1,
+          "returned_at_k": 3,
+          "unjudged_at_k": 3,
+          "recall": 0.0,
+          "precision": 0.0,
+          "reciprocal_rank": 0.0,
+          "ndcg": 0.0
+        }
+      },
+      {
+        "question": "What is Adeel's salary?",
+        "answerable": false,
+        "expected_document": null,
+        "ranked_chunks": [
+          "decisions:0",
+          "contacts:0",
+          "overview:0"
+        ],
+        "ranked_documents": [
+          "decisions",
+          "contacts",
+          "overview"
+        ],
+        "retrieval_ms": 44.13260007277131,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 0,
+          "returned_at_k": 3,
+          "unjudged_at_k": 3,
+          "recall": null,
+          "precision": null,
+          "reciprocal_rank": null,
+          "ndcg": null
+        }
+      },
+      {
+        "question": "What is our Kubernetes pod autoscaling configuration?",
+        "answerable": false,
+        "expected_document": null,
+        "ranked_chunks": [
+          "decisions:0",
+          "overview:0",
+          "gotchas:0"
+        ],
+        "ranked_documents": [
+          "decisions",
+          "overview",
+          "gotchas"
+        ],
+        "retrieval_ms": 68.62729997374117,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 0,
+          "returned_at_k": 3,
+          "unjudged_at_k": 3,
+          "recall": null,
+          "precision": null,
+          "reciprocal_rank": null,
+          "ndcg": null
+        }
+      },
+      {
+        "question": "What is the office Wi-Fi password?",
+        "answerable": false,
+        "expected_document": null,
+        "ranked_chunks": [
+          "contacts:0",
+          "overview:0",
+          "runbook:0"
+        ],
+        "ranked_documents": [
+          "contacts",
+          "overview",
+          "runbook"
+        ],
+        "retrieval_ms": 39.010200183838606,
+        "metrics": {
+          "k": 3,
+          "relevant_total": 0,
+          "returned_at_k": 3,
+          "unjudged_at_k": 3,
+          "recall": null,
+          "precision": null,
+          "reciprocal_rank": null,
+          "ndcg": null
+        }
+      }
+    ]
+  }
+}
