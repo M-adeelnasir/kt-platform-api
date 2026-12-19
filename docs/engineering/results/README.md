@@ -158,3 +158,40 @@ BM25 construction alone was 280.99 ms on this small corpus. Therefore the sub-mi
 query observations must not be presented as complete API latency. Live mode remains opt-in pending
 load and label review. See [ADR 0002](../decisions/0002-hybrid-retrieval.md) and
 [Lesson 5](../05-hybrid-retrieval.md) for controls, source-level error analysis, and operational limits.
+
+## Cross-encoder reranking — 2026-12-19
+
+The [reranking report](2026-12-19-reranking-dev-k5.json) and
+[frozen hybrid pools](2026-12-19-reranking-dev-k5-pools.json) isolate ordering changes on the
+same development corpus and candidate IDs. The 40-candidate pools have passage recall 0.9750
+and annotated-span coverage 0.9833; the missing transaction-scope passage cannot be recovered
+by reranking. The pool-constrained labeled nDCG@5 upper bound is 0.9807.
+
+| Final measure at k=5 | Hybrid RRF | MiniLM cross-encoder |
+| --- | --- | --- |
+| Passage Recall | 0.8750 | 0.9250 |
+| Passage MRR | 0.8375 | 0.7350 |
+| Passage nDCG | 0.8101 | 0.7704 |
+| Annotated positive-span coverage | 0.8833 | 0.9333 |
+| Serial query p50 / p95, ms | 62.47 / 72.90 | 10525.52 / 13882.53 |
+
+Reranking improves evidence coverage but regresses graded ordering: four nDCG wins, five
+losses, eleven ties, paired mean delta −0.0397. It recovers both labeled uniqueness/scoping
+passages for `kt-024`, but drops the annotated scope-check passage for `kt-001` from the final
+five. These results retain `RERANK_ENABLED=false`; a cross-encoder is an evaluated option,
+not an assumed improvement.
+
+The pinned MS MARCO MiniLM L6 model ran on CPU with two inference threads, 512-token pairs,
+64-token passage-window overlap, batch size eight, and maximum window-logit aggregation.
+All 2406 windows over 960 candidates were scored without silent truncation. Asset hashes,
+model revision, runtime versions, limits, original ranks, final logits, per-query diagnostics,
+and source coordinates are saved. Initialization took 420.99 ms separately; model file size
+is 91,011,230 bytes, not a RAM measurement.
+
+One serial run does not establish a production latency budget. The reported query timings
+exclude live SQL, per-request lexical construction, initialization, and generation; the first
+scoring request is cold and background/cache conditions are uncontrolled. Only development
+questions ran. Labels remain incomplete and independently unreviewed; the six reserved test
+questions remain unqueried. All 173 tests, Ruff, and mypy over 96 source files pass.
+See [ADR 0003](../decisions/0003-cross-encoder-reranking.md) and
+[Lesson 6](../06-cross-encoder-reranking.md) for failure policy, tradeoffs, and replay commands.

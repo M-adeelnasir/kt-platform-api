@@ -14,7 +14,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -61,6 +61,22 @@ class Settings(BaseSettings):
     retrieval_candidate_k: int = Field(default=40, ge=8, le=500)
     retrieval_rrf_constant: int = Field(default=60, ge=1)
     lexical_max_chunks: int = Field(default=5000, ge=1, le=50000)
+    rerank_enabled: bool = False
+    rerank_model_path: str = ".models/reranker/minilm-l6-v2"
+    rerank_candidate_k: int = Field(default=40, ge=8, le=200)
+    rerank_batch_size: int = Field(default=8, ge=1, le=32)
+    rerank_threads: int = Field(default=2, ge=1, le=8)
+    rerank_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
+
+    @model_validator(mode="after")
+    def validate_reranking_budget(self) -> Settings:
+        if (
+            self.rerank_enabled
+            and self.retrieval_mode == "hybrid"
+            and self.rerank_candidate_k > self.retrieval_candidate_k
+        ):
+            raise ValueError("hybrid branch budget must cover rerank_candidate_k")
+        return self
 
     # --- Hosted-model upgrade (leave blank until plan §17 trigger) ---
     openai_api_key: str = Field(default="")

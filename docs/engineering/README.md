@@ -1,6 +1,6 @@
 # KT engineering roadmap
 
-Updated: 2026-12-17. Starting checkout: `77ed967`.
+Updated: 2026-12-19. Starting checkout: `77ed967`.
 
 Build the ability to independently design, implement, evaluate, debug, and operate evidence-aware
 retrieval and developer tools. KT is our working system. Each milestone must improve an actual
@@ -195,9 +195,21 @@ inventing a universal target or summing unrelated metrics into a single winner s
   document nine nDCG wins, one regression, and timing limits in [ADR 0002](decisions/0002-hybrid-retrieval.md).
 - [x] Validate this slice: 144 tests pass, Ruff passes, and mypy passes for 91 source files.
 - [ ] Measure live Postgres/API load and complete rollout gates before changing the default mode.
+- [x] Add an optional revision-pinned ONNX cross-encoder after authoritative scoped DB hydration.
+- [x] Preserve complete passage evidence through overlapping token windows; bound batches,
+  query/document sizes, concurrency, and scoring time with explicit HTTP 503 failures.
+- [x] Add development-only frozen candidate pools and shared live/evaluation reranking;
+  measure pool coverage separately from final ranking and a labeled nDCG upper bound.
+- [x] Record the real cross-encoder experiment: recall@5 rises 0.8750 → 0.9250 but nDCG@5
+  falls 0.8101 → 0.7704, with approximately 10–14 s serial CPU query p50/p95. Retain the
+  disabled default and explain the tradeoffs in [ADR 0003](decisions/0003-cross-encoder-reranking.md).
+- [x] Validate this slice: 173 tests pass, Ruff passes, and mypy passes for 96 source files.
+- [ ] Adeel's reranking teach-back, independent pool-label review, and deployment load/budget gates.
 
-Next implementation: cross-encoder reranking over controlled candidate pools, measuring candidate
-recall and final ranking separately. The [hybrid-search lesson](05-hybrid-retrieval.md),
+Next implementation: contextual title/section information and bounded parent/child retrieval.
+Keep immutable source identity in the design; repository AST chunking still depends on snapshot
+ingestion and source provenance. The [reranking lesson](06-cross-encoder-reranking.md),
+[hybrid-search lesson](05-hybrid-retrieval.md),
 [model-selection experiment](04-model-selection.md), and
 [provisional decision](decisions/0001-embedding-model.md) are recorded. Review
 [Lesson 3](03-developer-dataset.md), the [development labels](developer-v1-review.md), and the

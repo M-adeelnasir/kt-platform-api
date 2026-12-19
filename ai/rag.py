@@ -16,7 +16,8 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy.orm import Session
 
 from ai.lexical import BM25Index, LexicalRecord
-from ai.providers import get_embedder, get_llm
+from ai.providers import get_embedder, get_llm, get_reranker
+from ai.reranker import RerankingError, rerank_candidates
 from ai.retrieval import RetrievalCapacityError, RetrievalMode, retrieve_candidates
 from ai.types import Citation, GroundedAnswer, LLMMessage
 from config import get_settings
@@ -68,6 +69,9 @@ def retrieve(
 ) -> list[RetrievedChunk]:
     settings = get_settings()
     retrieval_mode = settings.retrieval_mode if mode is None else mode
+    selection_k = settings.rerank_candidate_k if settings.rerank_enabled else top_k
+    if settings.rerank_enabled and selection_k < top_k:
+        raise RerankingError("reranker candidate budget is smaller than final cutoff")
     chunk_repo = ChunkRepository(session, workspace.id)
     lexical_index = None
     if retrieval_mode != "dense":
@@ -94,7 +98,7 @@ def retrieve(
         embedder=get_embedder() if retrieval_mode != "lexical" else None,
         store=get_vector_store() if retrieval_mode != "lexical" else None,
         namespace=workspace.pinecone_namespace,
-        top_k=top_k,
+        top_k=selection_k,
         metadata_filter={"knowledge_base_id": str(knowledge_base_id)},
         mode=retrieval_mode,
         lexical_index=lexical_index,
@@ -106,6 +110,16 @@ def retrieve(
 
     chunk_ids = [uuid.UUID(m.id) for m in matches]
     chunks = chunk_repo.get_many(chunk_ids, knowledge_base_id=knowledge_base_id)
+    if settings.rerank_enabled:
+        if not chunks:
+            return []
+        matches = rerank_candidates(
+            query,
+            matches,
+            {str(cid): chunk.text for cid, chunk in chunks.items()},
+            get_reranker(),
+            top_k=top_k,
+        )
     doc_repo = DocumentRepository(session, workspace.id)
     doc_cache: dict[uuid.UUID, tuple[str | None, str | None]] = {}
 

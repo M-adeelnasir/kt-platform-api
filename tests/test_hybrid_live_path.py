@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from ai.rag import retrieve
+from ai.reranker import RerankingError
 from ai.types import LLMResult
 from app.deps import RequestContext, db_session, get_request_context
 from app.main import create_app
@@ -168,6 +169,8 @@ def test_real_ask_route_uses_hybrid_and_cannot_cite_wrong_kb_vector_metadata(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr("ai.rag.get_settings", lambda: Settings(retrieval_mode="hybrid"))
+    unavailable = Mock(side_effect=AssertionError("disabled reranking must not load a model"))
+    monkeypatch.setattr("ai.rag.get_reranker", unavailable)
     store = InMemoryVectorStore()
     store.upsert(
         corpus.workspace.pinecone_namespace,
@@ -193,6 +196,7 @@ def test_real_ask_route_uses_hybrid_and_cannot_cite_wrong_kb_vector_metadata(
     assert not response.json()["abstained"]
     assert [c["chunk_id"] for c in response.json()["citations"]] == [str(corpus.target.id)]
     assert "PRIVATE" not in llm.generate.call_args.args[0][1].content
+    unavailable.assert_not_called()
 
 
 def test_ask_route_returns_503_at_capacity_before_calling_models(
@@ -210,3 +214,67 @@ def test_ask_route_returns_503_at_capacity_before_calling_models(
     assert response.status_code == 503
     assert response.json()["detail"] == "Knowledge search is temporarily unavailable."
     provider.assert_not_called()
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_live_reranking_scores_only_scoped_db_text_and_handles_failure(
+    corpus: Corpus,
+    monkeypatch: pytest.MonkeyPatch,
+    fails: bool,
+) -> None:
+    monkeypatch.setattr(
+        "ai.rag.get_settings",
+        lambda: Settings(
+            retrieval_mode="hybrid",
+            rerank_enabled=True,
+        ),
+    )
+    store = InMemoryVectorStore()
+    store.upsert(
+        corpus.workspace.pinecone_namespace,
+        [
+            VectorRecord(str(c.id), [1.0, 0.0], {"knowledge_base_id": str(corpus.kb.id)})
+            for c in (corpus.noise, corpus.secret, corpus.foreign, corpus.target)
+        ],
+    )
+    embedder, scorer, llm = Mock(), Mock(), Mock()
+    embedder.embed_query.return_value = [1.0, 0.0]
+
+    def score(query: str, documents: list[str]) -> list[float]:
+        assert query == "get_request_context"
+        assert set(documents) == {corpus.target.text, corpus.noise.text}
+        assert all("PRIVATE" not in text for text in documents)
+        if fails:
+            raise RerankingError("inference deadline")
+        return [10.0 if text == corpus.noise.text else 1.0 for text in documents]
+
+    scorer.score.side_effect = score
+    llm.generate.return_value = LLMResult(
+        text='{"answer":"Billing runs nightly","citations":[1],"abstained":false}',
+        model="stub",
+    )
+    monkeypatch.setattr("ai.rag.get_embedder", lambda: embedder)
+    monkeypatch.setattr("ai.rag.get_vector_store", lambda: store)
+    monkeypatch.setattr("ai.rag.get_reranker", lambda: scorer)
+    monkeypatch.setattr("ai.rag.get_llm", lambda: llm)
+    response = client_for(corpus).post(
+        f"/knowledge-bases/{corpus.kb.id}/ask",
+        json={"question": "get_request_context"},
+    )
+    scorer.score.assert_called_once()
+    if fails:
+        assert response.status_code == 503
+        assert response.json()["detail"] == "Knowledge search is temporarily unavailable."
+        llm.generate.assert_not_called()
+    else:
+        assert response.status_code == 200
+        assert response.json()["citations"][0]["chunk_id"] == str(corpus.noise.id)
+        # A final cutoff of one still scores the larger candidate pool first.
+        result = retrieve(
+            corpus.session,
+            workspace=corpus.workspace,
+            knowledge_base_id=corpus.kb.id,
+            query="get_request_context",
+            top_k=1,
+        )
+        assert [c.chunk_id for c in result] == [corpus.noise.id]

@@ -83,6 +83,8 @@ The [model-selection lesson](docs/engineering/04-model-selection.md) explains in
 embedding validation, and controlled development-set comparisons.
 The [hybrid-search lesson](docs/engineering/05-hybrid-retrieval.md) covers BM25, reciprocal rank
 fusion, scoped live retrieval modes, capacity limits, and the development ablation.
+The [reranking lesson](docs/engineering/06-cross-encoder-reranking.md) adds an optional pinned
+CPU cross-encoder, token-window budgets, explicit failures, and fixed-pool quality comparisons.
 The roadmap distinguishes implemented behavior from planned capabilities and measured results.
 
 ## Tech stack

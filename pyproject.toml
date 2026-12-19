@@ -38,6 +38,13 @@ dev = [
     "pytest-asyncio>=0.24",
 ]
 
+[project.optional-dependencies]
+rerank = [
+    "numpy>=1.26,<3",
+    "onnxruntime>=1.20,<2",
+    "tokenizers>=0.21,<0.23",
+]
+
 [tool.uv]
 package = false
 
@@ -77,6 +84,10 @@ module = [
     "google.*",
     "docx.*",
     "markdown.*",
+    # Optional reranking runtime: imports remain lazy when the feature is disabled.
+    "onnxruntime.*",
+    "tokenizers.*",
+    "numpy.*",
 ]
 ignore_missing_imports = true
 
