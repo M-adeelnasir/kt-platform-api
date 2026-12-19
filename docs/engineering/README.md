@@ -205,10 +205,22 @@ inventing a universal target or summing unrelated metrics into a single winner s
   disabled default and explain the tradeoffs in [ADR 0003](decisions/0003-cross-encoder-reranking.md).
 - [x] Validate this slice: 173 tests pass, Ruff passes, and mypy passes for 96 source files.
 - [ ] Adeel's reranking teach-back, independent pool-label review, and deployment load/budget gates.
+- [x] Add deterministic BM25 title/Markdown section headers without modifying dense vectors
+  or stored evidence; enforce scoped and bounded metadata/source reads.
+- [x] Add virtual two-child parent groups and scoped sibling retrieval after ranking, retaining
+  original citation IDs, anchor priority, and exact rendered-context byte/chunk limits.
+- [x] Run a real 2x2 experiment: headers tie nDCG@5 at 0.8101; parent expansion keeps context
+  span coverage at 0.8833 while adding approximately 9.87% bytes. Keep flags off; see
+  [ADR 0004](decisions/0004-structured-context.md).
+- [x] Validate this first structured-context slice: 192 tests, Ruff, and mypy (100 files) pass.
+- [ ] Structured-context teach-back, independent pooled-label review, Markdown quality cases,
+  full-prompt generation-tokenizer budgets, and deployment load gates.
+- [ ] Complete source-provenance ingestion before adding AST-based code children/parents.
 
-Next implementation: contextual title/section information and bounded parent/child retrieval.
-Keep immutable source identity in the design; repository AST chunking still depends on snapshot
-ingestion and source provenance. The [reranking lesson](06-cross-encoder-reranking.md),
+Next implementation: read-only repository snapshots with immutable commit/blob/path/line evidence
+and explicit freshness/update handling. This is the dependency for AST-aware chunking and code
+discovery. The [structured-context lesson](07-structured-context.md),
+[reranking lesson](06-cross-encoder-reranking.md),
 [hybrid-search lesson](05-hybrid-retrieval.md),
 [model-selection experiment](04-model-selection.md), and
 [provisional decision](decisions/0001-embedding-model.md) are recorded. Review

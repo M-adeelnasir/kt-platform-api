@@ -61,6 +61,13 @@ class Settings(BaseSettings):
     retrieval_candidate_k: int = Field(default=40, ge=8, le=500)
     retrieval_rrf_constant: int = Field(default=60, ge=1)
     lexical_max_chunks: int = Field(default=5000, ge=1, le=50000)
+    search_context_enabled: bool = False  # BM25 title + explicit Markdown section headers
+    search_context_max_documents: int = Field(default=128, ge=1, le=512)
+    search_context_max_markdown_characters: int = Field(default=100000, ge=1, le=500000)
+    context_budget_enabled: bool = False
+    parent_expansion_enabled: bool = False
+    context_max_bytes: int = Field(default=16384, ge=256, le=100000)
+    context_max_chunks: int = Field(default=12, ge=1, le=32)
     rerank_enabled: bool = False
     rerank_model_path: str = ".models/reranker/minilm-l6-v2"
     rerank_candidate_k: int = Field(default=40, ge=8, le=200)
@@ -69,7 +76,9 @@ class Settings(BaseSettings):
     rerank_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
 
     @model_validator(mode="after")
-    def validate_reranking_budget(self) -> Settings:
+    def validate_retrieval_options(self) -> Settings:
+        if self.search_context_enabled and self.retrieval_mode == "dense":
+            raise ValueError("search context headers require lexical or hybrid retrieval")
         if (
             self.rerank_enabled
             and self.retrieval_mode == "hybrid"

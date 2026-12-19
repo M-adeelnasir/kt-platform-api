@@ -15,6 +15,14 @@ from dataclasses import dataclass
 from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy.orm import Session
 
+from ai.context import (
+    PARENT_SIZE,
+    EvidenceChunk,
+    SearchDocument,
+    context_block,
+    plan_context,
+    search_texts,
+)
 from ai.lexical import BM25Index, LexicalRecord
 from ai.providers import get_embedder, get_llm, get_reranker
 from ai.reranker import RerankingError, rerank_candidates
@@ -56,6 +64,8 @@ class RetrievedChunk:
     score: float
     title: str | None
     url: str | None
+    parent_id: str | None = None
+    retrieval_role: str = "matched"
 
 
 def retrieve(
@@ -69,22 +79,48 @@ def retrieve(
 ) -> list[RetrievedChunk]:
     settings = get_settings()
     retrieval_mode = settings.retrieval_mode if mode is None else mode
+    if settings.search_context_enabled and retrieval_mode == "dense":
+        raise RetrievalCapacityError("search headers require a lexical retrieval branch")
     selection_k = settings.rerank_candidate_k if settings.rerank_enabled else top_k
     if settings.rerank_enabled and selection_k < top_k:
         raise RerankingError("reranker candidate budget is smaller than final cutoff")
     chunk_repo = ChunkRepository(session, workspace.id)
+    doc_repo = DocumentRepository(session, workspace.id)
     lexical_index = None
     if retrieval_mode != "dense":
         corpus = chunk_repo.list_for_kb(knowledge_base_id, limit=settings.lexical_max_chunks + 1)
         if len(corpus) > settings.lexical_max_chunks:
             logger.warning("lexical chunk budget exceeded for KB %s", knowledge_base_id)
             raise RetrievalCapacityError("scoped lexical corpus exceeds configured chunk budget")
+        lexical_texts = {str(c.id): c.text for c in corpus}
+        if settings.search_context_enabled:
+            document_ids = list({c.document_id for c in corpus})
+            if len(document_ids) > settings.search_context_max_documents:
+                raise RetrievalCapacityError("search-header document budget exceeded")
+            documents = doc_repo.search_documents(
+                knowledge_base_id,
+                document_ids,
+                max_markdown_characters=settings.search_context_max_markdown_characters,
+            )
+            if any(
+                d.markdown is not None
+                and len(d.markdown) > settings.search_context_max_markdown_characters
+                for d in documents.values()
+            ):
+                raise RetrievalCapacityError("search-header Markdown budget exceeded")
+            lexical_texts = search_texts(
+                [EvidenceChunk(str(c.id), str(c.document_id), c.ordinal, c.text) for c in corpus],
+                {
+                    str(cid): SearchDocument(str(cid), d.title, d.markdown)
+                    for cid, d in documents.items()
+                },
+            )
         lexical_index = BM25Index(
             workspace.pinecone_namespace,
             [
                 LexicalRecord(
                     str(c.id),
-                    c.text,
+                    lexical_texts[str(c.id)],
                     {
                         "workspace_id": str(workspace.id),
                         "knowledge_base_id": str(knowledge_base_id),
@@ -120,8 +156,19 @@ def retrieve(
             get_reranker(),
             top_k=top_k,
         )
-    doc_repo = DocumentRepository(session, workspace.id)
     doc_cache: dict[uuid.UUID, tuple[str | None, str | None]] = {}
+
+    if settings.parent_expansion_enabled:
+        anchors = [chunks[uuid.UUID(m.id)] for m in matches if uuid.UUID(m.id) in chunks]
+        positions = [
+            (c.document_id, ordinal)
+            for c in anchors
+            for ordinal in range(
+                (c.ordinal // PARENT_SIZE) * PARENT_SIZE,
+                (c.ordinal // PARENT_SIZE + 1) * PARENT_SIZE,
+            )
+        ]
+        chunks = {c.id: c for c in chunk_repo.get_by_positions(knowledge_base_id, positions)}
 
     retrieved: list[RetrievedChunk] = []
     for m in matches:
@@ -142,6 +189,49 @@ def retrieve(
                 url=url,
             )
         )
+    if settings.context_budget_enabled or settings.parent_expansion_enabled:
+        evidence = {}
+        for chunk in chunks.values():
+            if chunk.document_id not in doc_cache:
+                doc = doc_repo.get(chunk.document_id)
+                doc_cache[chunk.document_id] = (
+                    doc.title if doc else None,
+                    doc.url if doc else None,
+                )
+            evidence[str(chunk.id)] = EvidenceChunk(
+                str(chunk.id),
+                str(chunk.document_id),
+                chunk.ordinal,
+                chunk.text,
+                doc_cache[chunk.document_id][0],
+            )
+        plan = plan_context(
+            [evidence[str(c.chunk_id)] for c in retrieved],
+            list(evidence.values()),
+            expand=settings.parent_expansion_enabled,
+            max_bytes=settings.context_max_bytes,
+            max_chunks=settings.context_max_chunks,
+        )
+        scores = {str(c.chunk_id): c.score for c in retrieved}
+        retrieved = [
+            RetrievedChunk(
+                chunk_id=uuid.UUID(c.id),
+                document_id=uuid.UUID(c.document_id),
+                text=c.text,
+                score=scores.get(c.id, 0.0),
+                title=c.title,
+                url=doc_cache[uuid.UUID(c.document_id)][1],
+                parent_id=plan.parent_ids[c.id],
+                retrieval_role=plan.roles[c.id],
+            )
+            for c in plan.chunks
+        ]
+        logger.info(
+            "context: %d bytes, %d children, %d skipped",
+            plan.rendered_bytes,
+            len(plan.chunks),
+            len(plan.skipped),
+        )
     return retrieved
 
 
@@ -157,11 +247,9 @@ class ContextChunk:
 
 
 def _build_context(chunks: list[ContextChunk]) -> str:
-    blocks = []
-    for i, c in enumerate(chunks, start=1):
-        label = c.title or f"document {c.document_id}"
-        blocks.append(f"[{i}] (source: {label})\n{c.text}")
-    return "\n\n".join(blocks)
+    return "\n\n".join(
+        context_block(i, c.document_id, c.text, c.title) for i, c in enumerate(chunks, 1)
+    )
 
 
 def _system_prompt(subject: str | None) -> str:

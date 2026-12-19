@@ -18,6 +18,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from ai.chunking import chunk_text
+from ai.context import EvidenceChunk, render_context
 from ai.rag import retrieve
 from ai.reranker import RerankingError
 from ai.types import LLMResult
@@ -26,7 +28,7 @@ from app.main import create_app
 from config.settings import Settings
 from data.db import Base
 from data.models import Chunk, Document, KnowledgeBase, Member, Source, Workspace
-from data.repositories import ChunkRepository
+from data.repositories import ChunkRepository, DocumentRepository
 from vector.client import InMemoryVectorStore, VectorRecord
 
 
@@ -278,3 +280,242 @@ def test_live_reranking_scores_only_scoped_db_text_and_handles_failure(
             top_k=1,
         )
         assert [c.chunk_id for c in result] == [corpus.noise.id]
+
+
+def test_search_headers_find_title_without_rewriting_citable_text(
+    corpus: Corpus,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document = corpus.session.get(Document, corpus.target.document_id)
+    assert document is not None
+    document.title = "InvoiceLookup.md"
+    corpus.session.commit()
+    monkeypatch.setattr("ai.rag.get_settings", lambda: Settings(retrieval_mode="lexical"))
+    assert (
+        retrieve(
+            corpus.session,
+            workspace=corpus.workspace,
+            knowledge_base_id=corpus.kb.id,
+            query="InvoiceLookup",
+            top_k=1,
+        )
+        == []
+    )
+    monkeypatch.setattr(
+        "ai.rag.get_settings",
+        lambda: Settings(
+            retrieval_mode="lexical",
+            search_context_enabled=True,
+        ),
+    )
+    result = retrieve(
+        corpus.session,
+        workspace=corpus.workspace,
+        knowledge_base_id=corpus.kb.id,
+        query="InvoiceLookup",
+        top_k=1,
+    )
+    assert [c.chunk_id for c in result] == [corpus.target.id]
+    assert result[0].text == corpus.target.text
+    assert "InvoiceLookup" not in result[0].text
+
+
+def test_markdown_section_headers_are_derived_from_matching_original_windows(
+    corpus: Corpus,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document = corpus.session.get(Document, corpus.target.document_id)
+    assert document is not None
+    document.external_id, document.title = "runbook.md", "Runbook.md"
+    document.text = "# deployment_omega\n" + "service details " * 650
+    last = chunk_text(document.text)[-1]
+    corpus.target.ordinal, corpus.target.text = last.ordinal, last.text
+    assert "deployment_omega" not in last.text
+    corpus.session.commit()
+    monkeypatch.setattr(
+        "ai.rag.get_settings",
+        lambda: Settings(
+            retrieval_mode="lexical",
+            search_context_enabled=True,
+        ),
+    )
+    result = retrieve(
+        corpus.session,
+        workspace=corpus.workspace,
+        knowledge_base_id=corpus.kb.id,
+        query="deployment_omega",
+        top_k=1,
+    )
+    assert result[0].chunk_id == corpus.target.id
+    assert result[0].text == last.text
+    corpus.target.text = "older child content does not match the stored source"
+    corpus.session.commit()
+    assert (
+        retrieve(
+            corpus.session,
+            workspace=corpus.workspace,
+            knowledge_base_id=corpus.kb.id,
+            query="deployment_omega",
+            top_k=1,
+        )
+        == []
+    )
+
+
+def test_context_repository_queries_recheck_scope_and_bound_markdown_in_sql(corpus: Corpus) -> None:
+    document = corpus.session.get(Document, corpus.target.document_id)
+    assert document is not None
+    document.external_id, document.text = "runbook.md", "x" * 100
+    corpus.session.commit()
+    ids = [c.document_id for c in (corpus.target, corpus.noise, corpus.secret, corpus.foreign)]
+    documents = DocumentRepository(corpus.session, corpus.workspace.id).search_documents(
+        corpus.kb.id,
+        ids,
+        max_markdown_characters=10,
+    )
+    assert set(documents) == {corpus.target.document_id, corpus.noise.document_id}
+    assert documents[document.id].markdown == "x" * 11  # overflow sentinel, not a parsed prefix
+    chunks = ChunkRepository(corpus.session, corpus.workspace.id).get_by_positions(
+        corpus.kb.id,
+        [(doc, 0) for doc in ids],
+    )
+    assert {c.id for c in chunks} == {corpus.target.id, corpus.noise.id}
+
+
+def test_parent_sibling_can_be_cited_by_original_id_after_scoped_fetch(
+    corpus: Corpus,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sibling = Chunk(
+        id=uuid.uuid4(),
+        workspace_id=corpus.workspace.id,
+        document_id=corpus.target.document_id,
+        ordinal=1,
+        text="This companion passage documents the rollback procedure.",
+    )
+    outside = Chunk(
+        id=uuid.uuid4(),
+        workspace_id=corpus.workspace.id,
+        document_id=corpus.target.document_id,
+        ordinal=2,
+        text="PRIVATE outside the selected parent group",
+    )
+    corrupt = Chunk(
+        id=uuid.uuid4(),
+        workspace_id=corpus.other_workspace.id,
+        document_id=corpus.target.document_id,
+        ordinal=3,
+        text="PRIVATE corrupt tenant child",
+    )
+    corpus.session.add_all([sibling, outside, corrupt])
+    corpus.session.commit()
+    checked = ChunkRepository(corpus.session, corpus.workspace.id).get_by_positions(
+        corpus.kb.id,
+        [(corpus.target.document_id, i) for i in range(4)],
+    )
+    assert {c.id for c in checked} == {corpus.target.id, sibling.id, outside.id}
+    monkeypatch.setattr(
+        "ai.rag.get_settings",
+        lambda: Settings(
+            retrieval_mode="lexical",
+            parent_expansion_enabled=True,
+            context_max_bytes=2048,
+        ),
+    )
+    result = retrieve(
+        corpus.session,
+        workspace=corpus.workspace,
+        knowledge_base_id=corpus.kb.id,
+        query="get_request_context",
+        top_k=1,
+    )
+    assert [c.chunk_id for c in result] == [corpus.target.id, sibling.id]
+    assert result[1].retrieval_role == "parent_context"
+    assert result[0].parent_id == result[1].parent_id
+    assert (
+        len(
+            render_context(
+                [
+                    EvidenceChunk(
+                        str(c.chunk_id),
+                        str(c.document_id),
+                        i,
+                        c.text,
+                        c.title,
+                    )
+                    for i, c in enumerate(result)
+                ]
+            ).encode("utf-8")
+        )
+        <= 2048
+    )
+    llm = Mock()
+    llm.generate.return_value = LLMResult(
+        text='{"answer":"See the rollback procedure","citations":[2],"abstained":false}',
+        model="stub",
+    )
+    monkeypatch.setattr("ai.rag.get_llm", lambda: llm)
+    response = client_for(corpus).post(
+        f"/knowledge-bases/{corpus.kb.id}/ask",
+        json={"question": "get_request_context"},
+    )
+    assert response.status_code == 200
+    assert response.json()["citations"][0]["chunk_id"] == str(sibling.id)
+    prompt = llm.generate.call_args.args[0][1].content
+    assert sibling.text in prompt and "PRIVATE" not in prompt
+
+
+@pytest.mark.parametrize("reason", ["documents", "markdown"])
+def test_search_header_capacity_is_explicit_before_ai_calls(
+    corpus: Corpus,
+    monkeypatch: pytest.MonkeyPatch,
+    reason: str,
+) -> None:
+    document = corpus.session.get(Document, corpus.target.document_id)
+    assert document is not None
+    document.external_id, document.text = "large.md", "x" * 100
+    corpus.session.commit()
+    monkeypatch.setattr(
+        "ai.rag.get_settings",
+        lambda: Settings(
+            retrieval_mode="hybrid",
+            search_context_enabled=True,
+            search_context_max_documents=1 if reason == "documents" else 128,
+            search_context_max_markdown_characters=10,
+        ),
+    )
+    unavailable = Mock(side_effect=AssertionError("header capacity must be checked before models"))
+    monkeypatch.setattr("ai.rag.get_embedder", unavailable)
+    response = client_for(corpus).post(
+        f"/knowledge-bases/{corpus.kb.id}/ask",
+        json={"question": "lookup"},
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Knowledge search is temporarily unavailable."
+    unavailable.assert_not_called()
+
+
+def test_empty_budget_abstains_without_slicing_source_or_calling_llm(
+    corpus: Corpus,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    corpus.target.text = "get_request_context " * 100
+    corpus.session.commit()
+    monkeypatch.setattr(
+        "ai.rag.get_settings",
+        lambda: Settings(
+            retrieval_mode="lexical",
+            context_budget_enabled=True,
+            context_max_bytes=256,
+        ),
+    )
+    unavailable = Mock(side_effect=AssertionError("empty evidence must abstain before generation"))
+    monkeypatch.setattr("ai.rag.get_llm", unavailable)
+    response = client_for(corpus).post(
+        f"/knowledge-bases/{corpus.kb.id}/ask",
+        json={"question": "get_request_context"},
+    )
+    assert response.status_code == 200
+    assert response.json()["abstained"]
+    assert response.json()["citations"] == []
+    unavailable.assert_not_called()

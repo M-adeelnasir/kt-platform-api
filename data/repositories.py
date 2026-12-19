@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from data.models import (
@@ -290,7 +291,53 @@ class SourceRepository(ScopedRepository):
         return self.create(knowledge_base_id=knowledge_base_id, type=type)
 
 
+@dataclass(frozen=True)
+class DocumentSearchContext:
+    id: uuid.UUID
+    title: str | None
+    markdown: str | None
+
+
 class DocumentRepository(ScopedRepository):
+    def search_documents(
+        self,
+        knowledge_base_id: uuid.UUID,
+        document_ids: Sequence[uuid.UUID],
+        *,
+        max_markdown_characters: int,
+    ) -> dict[uuid.UUID, DocumentSearchContext]:
+        """Bound text in SQL; only explicit Markdown documents need source for sections."""
+        if not document_ids:
+            return {}
+        if max_markdown_characters < 1:
+            raise ValueError("Markdown character budget must be positive")
+        markdown = or_(
+            func.lower(Document.external_id).endswith(".md"),
+            func.lower(Document.external_id).endswith(".markdown"),
+            func.lower(Document.title).endswith(".md"),
+            func.lower(Document.title).endswith(".markdown"),
+        )
+        stmt = (
+            select(
+                Document.id,
+                func.substr(Document.title, 1, 512),
+                case((markdown, func.substr(Document.text, 1, max_markdown_characters + 1))),
+            )
+            .join(Source, Document.source_id == Source.id)
+            .join(KnowledgeBase, Source.knowledge_base_id == KnowledgeBase.id)
+            .where(
+                Document.workspace_id == self.workspace_id,
+                Source.workspace_id == self.workspace_id,
+                KnowledgeBase.workspace_id == self.workspace_id,
+                Source.knowledge_base_id == knowledge_base_id,
+                Document.id.in_(list(document_ids)),
+            )
+        )
+        return {
+            cid: DocumentSearchContext(cid, title, body)
+            for cid, title, body in self._session.execute(stmt)
+        }
+
     def create(
         self,
         source_id: uuid.UUID,
@@ -344,6 +391,29 @@ class DocumentRepository(ScopedRepository):
 
 
 class ChunkRepository(ScopedRepository):
+    def get_by_positions(
+        self,
+        knowledge_base_id: uuid.UUID,
+        positions: Sequence[tuple[uuid.UUID, int]],
+    ) -> Sequence[Chunk]:
+        """Fetch exact document/ordinal pairs with the full authoritative KB scope."""
+        keys = set(positions)
+        if not keys:
+            return []
+        if any(ordinal < 0 for _, ordinal in keys):
+            raise ValueError("chunk ordinal must be non-negative")
+        ranges = [and_(Chunk.document_id == doc, Chunk.ordinal == ordinal) for doc, ordinal in keys]
+        stmt = (
+            self._for_kb(knowledge_base_id)
+            .where(or_(*ranges))
+            .order_by(
+                Chunk.document_id,
+                Chunk.ordinal,
+            )
+            .limit(len(keys))
+        )
+        return self._session.scalars(stmt).all()
+
     def add(
         self, document_id: uuid.UUID, ordinal: int, text: str, token_count: int | None = None
     ) -> Chunk:

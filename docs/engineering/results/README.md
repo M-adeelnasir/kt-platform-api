@@ -195,3 +195,29 @@ questions ran. Labels remain incomplete and independently unreviewed; the six re
 questions remain unqueried. All 173 tests, Ruff, and mypy over 96 source files pass.
 See [ADR 0003](../decisions/0003-cross-encoder-reranking.md) and
 [Lesson 6](../06-cross-encoder-reranking.md) for failure policy, tradeoffs, and replay commands.
+
+## Lexical headers and bounded parent context — 2026-12-19
+
+The [structured-context report](2026-12-19-structured-context-dev-k5.json) compares raw/header
+BM25 in hybrid search and independently compares budget-only/parent-expanding assembly.
+Original dense inputs, corpus, labels, top five anchors, branch budget 40, and maximum context
+size (16,384 UTF-8 bytes / 12 chunks) are held fixed.
+
+Headers tie raw hybrid nDCG@5 at **0.8101**, with 20 scored ties; two ordered result lists
+change in unjudged positions. All four context variants have positive-span coverage **0.8833**
+and passage recall **0.8750**. Parent expansion adds 13 raw-context siblings and increases
+mean bytes from 13,537.21 to 14,873.75 (about 9.87%) without labeled evidence recovery.
+The 16 KB budget skips four unjudged raw anchors; expansion never displaces a fitting anchor.
+
+The frozen corpus is Python-only, so measured headers are paths used as titles. Markdown
+sections have functional tests, not a retrieval-quality result. Missing evidence in another
+file or another parent pair remains inaccessible; one relevant sibling for `kt-024` is also
+blocked by the byte cap. Unjudged added/skipped passages are not known irrelevant, and no
+generated-answer quality is measured.
+
+Raw/header query p50/p95 is 66.71/83.35 ms and 65.42/71.88 ms. These single serial timings
+exclude live DB/header reads, lexical rebuilding, sibling fetches, and generation; they do
+not establish a speedup or a production SLO. Only development queries ran, with six test
+questions still reserved and independent human review pending. All new flags remain off.
+Validation: 192 tests, Ruff, and mypy over 100 source files pass. See
+[ADR 0004](../decisions/0004-structured-context.md) and [Lesson 7](../07-structured-context.md).

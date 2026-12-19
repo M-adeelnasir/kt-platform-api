@@ -85,6 +85,8 @@ The [hybrid-search lesson](docs/engineering/05-hybrid-retrieval.md) covers BM25,
 fusion, scoped live retrieval modes, capacity limits, and the development ablation.
 The [reranking lesson](docs/engineering/06-cross-encoder-reranking.md) adds an optional pinned
 CPU cross-encoder, token-window budgets, explicit failures, and fixed-pool quality comparisons.
+The [structured-context lesson](docs/engineering/07-structured-context.md) separates lexical
+headers from parent expansion, preserves child citations, and measures context coverage and cost.
 The roadmap distinguishes implemented behavior from planned capabilities and measured results.
 
 ## Tech stack
