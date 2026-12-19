@@ -1,0 +1,496 @@
+"""Real SQL/API state transitions with manifest/model/vector test doubles.
+
+Actual Git capture is tested separately; this suite deliberately controls object
+IDs and model failures to exercise publication, retries, history, and isolation.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Iterator
+from dataclasses import dataclass
+from unittest.mock import Mock
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import JSON, MetaData, create_engine
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+
+from ai.types import LLMResult
+from app.deps import RequestContext, db_session, get_request_context
+from app.main import create_app
+from config.settings import Settings
+from core.provenance import verified_sources
+from core.repository_ingest import PublicationResult, publish_snapshot
+from core.repository_snapshot import (
+    SnapshotError,
+    SnapshotFile,
+    SnapshotManifest,
+    blob_hash,
+    text_hash,
+)
+from data.db import Base
+from data.models import KnowledgeBase, Member, Source, Workspace
+from data.repositories import ChunkRepository, DocumentRepository
+from data.snapshots import SnapshotRepository
+from vector.client import InMemoryVectorStore, VectorRecord
+from vector.snapshots import SnapshotSearchView, snapshot_namespace
+
+
+@dataclass
+class Environment:
+    session: Session
+    workspace: Workspace
+    kb: KnowledgeBase
+    source: Source
+    other_kb: KnowledgeBase
+    member: Member
+
+
+@pytest.fixture
+def environment() -> Iterator[Environment]:
+    engine = create_engine(
+        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
+    )
+    metadata = MetaData()
+    for table in Base.metadata.sorted_tables:
+        copied = table.to_metadata(metadata)
+        for column in copied.c:
+            if isinstance(column.type, JSONB):
+                column.type = JSON()
+    metadata.create_all(engine)
+    with Session(engine, expire_on_commit=False) as session:
+        ws = Workspace(id=uuid.uuid4(), name="test", pinecone_namespace="snapshots")
+        kb = KnowledgeBase(id=uuid.uuid4(), workspace_id=ws.id, subject_person_name="test")
+        other = KnowledgeBase(id=uuid.uuid4(), workspace_id=ws.id, subject_person_name="other")
+        source = Source(
+            id=uuid.uuid4(),
+            workspace_id=ws.id,
+            knowledge_base_id=kb.id,
+            type="repository_snapshot",
+            status="manual",
+        )
+        member = Member(id=uuid.uuid4(), workspace_id=ws.id, external_user_id="test")
+        session.add_all([ws, kb, other, source, member])
+        session.commit()
+        yield Environment(session, ws, kb, source, other, member)
+    engine.dispose()
+
+
+def manifest(revision: str, files: dict[str, str] | None = None) -> SnapshotManifest:
+    files = files if files is not None else {"src/a.py": f"scope_{revision} = True\n# café\n"}
+    return SnapshotManifest(
+        repository_key="test",
+        commit=revision * 40,
+        tree="d" * 40,
+        include=("src",),
+        files=tuple(
+            SnapshotFile(path=path, text=text, blob=blob_hash(text), sha256=text_hash(text))
+            for path, text in sorted(files.items())
+        ),
+    )
+
+
+class Embedder:
+    dim = 2
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [[1.0, 0.0] for _ in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        return [1.0, 0.0]
+
+
+class FaultStore(InMemoryVectorStore):
+    fail_upsert = False
+    fail_cleanup = False
+
+    def upsert(self, namespace: str, records: list[VectorRecord]) -> None:
+        super().upsert(namespace, records)
+        if self.fail_upsert:
+            raise RuntimeError("write acknowledged late / connection dropped")
+
+    def delete_namespace(self, namespace: str) -> None:
+        if self.fail_cleanup:
+            raise RuntimeError("cleanup unavailable")
+        super().delete_namespace(namespace)
+
+
+def publish(
+    env: Environment, snapshot: SnapshotManifest, store: FaultStore, **options: bool
+) -> PublicationResult:
+    return publish_snapshot(
+        env.session,
+        workspace=env.workspace,
+        knowledge_base_id=env.kb.id,
+        source_id=env.source.id,
+        manifest=snapshot,
+        embedder=Embedder(),
+        store=store,
+        embedding_profile="stub-v1-dim2",
+        **options,
+    )
+
+
+def view(env: Environment, store: FaultStore) -> SnapshotSearchView:
+    active = SnapshotRepository(env.session, env.workspace.id).active_snapshots(env.kb.id, limit=9)
+    return SnapshotSearchView(store, env.workspace.pinecone_namespace, [s.id for s in active])
+
+
+def client(env: Environment) -> TestClient:
+    app = create_app()
+    app.dependency_overrides[db_session] = lambda: env.session
+    app.dependency_overrides[get_request_context] = lambda: RequestContext(
+        env.workspace, env.member
+    )
+    return TestClient(app)
+
+
+def test_retry_is_idempotent_and_provenance_retains_original_unicode(
+    environment: Environment,
+) -> None:
+    env, store = environment, FaultStore()
+    first = publish(env, manifest("1"), store)
+    second = publish(env, manifest("1"), store)
+    assert first == second
+    repo = SnapshotRepository(env.session, env.workspace.id)
+    chunks = repo.chunks(first.snapshot_id)
+    assert len(chunks) == 1 and len(repo.documents(first.snapshot_id)) == 1
+    resolved = verified_sources(
+        env.session,
+        workspace_id=env.workspace.id,
+        knowledge_base_id=env.kb.id,
+        chunk_ids=[chunks[0].id],
+    )
+    source = resolved[chunks[0].id]
+    assert source.text == "scope_1 = True\n# café"
+    assert source.reference.path == "src/a.py" and source.reference.commit == "1" * 40
+    assert source.reference.start_line == 1 and source.reference.end_line == 2
+    assert source.is_current
+
+
+def test_interrupted_indexing_cannot_crowd_out_current_search_and_retry_repairs(
+    environment: Environment,
+) -> None:
+    env, store = environment, FaultStore()
+    old = publish(env, manifest("1"), store)
+    store.fail_upsert = True
+    with pytest.raises(RuntimeError, match="connection dropped"):
+        publish(env, manifest("2"), store)
+    repo = SnapshotRepository(env.session, env.workspace.id)
+    staged = repo.find(env.source.id, "2" * 40)
+    assert staged is not None and staged.state == "staging"
+    active = view(env, store).query(env.workspace.pinecone_namespace, [1.0, 0.0], top_k=1)
+    assert [h.id for h in active] == [str(repo.chunks(old.snapshot_id)[0].id)]
+    assert [
+        c.text
+        for c in ChunkRepository(env.session, env.workspace.id).list_for_kb(env.kb.id, limit=10)
+    ] == [repo.chunks(old.snapshot_id)[0].text]
+    store.fail_upsert = False
+    new = publish(env, manifest("2"), store)
+    assert new.snapshot_id == staged.id
+    assert len(repo.chunks(new.snapshot_id)) == 1
+    assert (
+        store.query(snapshot_namespace(env.workspace.pinecone_namespace, old.snapshot_id), [1, 0])
+        == []
+    )
+
+
+def test_update_delete_rename_cutover_keeps_old_citations_but_not_current_candidates(
+    environment: Environment,
+) -> None:
+    env, store = environment, FaultStore()
+    old = publish(
+        env, manifest("1", {"src/a.py": "old_a = 1\n", "src/delete.py": "deleted = True\n"}), store
+    )
+    repo = SnapshotRepository(env.session, env.workspace.id)
+    old_chunks = list(repo.chunks(old.snapshot_id))
+    new = publish(env, manifest("2", {"src/renamed.py": "new_a = 2\n"}), store)
+    current = ChunkRepository(env.session, env.workspace.id).list_for_kb(env.kb.id, limit=10)
+    assert [c.text for c in current] == ["new_a = 2"]
+    assert [
+        d.repository_path
+        for d in DocumentRepository(env.session, env.workspace.id).list_for_kb(env.kb.id)
+    ] == ["src/renamed.py"]
+    assert not {c.id for c in current} & {c.id for c in old_chunks}
+    # Even corrupt old vector metadata cannot bypass authoritative active-revision scope.
+    store.upsert(
+        env.workspace.pinecone_namespace,
+        [
+            VectorRecord(
+                str(old_chunks[0].id),
+                [1.0, 0.0],
+                {"knowledge_base_id": str(env.kb.id)},
+            )
+        ],
+    )
+    hits = view(env, store).query(env.workspace.pinecone_namespace, [1, 0], top_k=10)
+    valid = ChunkRepository(env.session, env.workspace.id).get_many(
+        [uuid.UUID(h.id) for h in hits],
+        knowledge_base_id=env.kb.id,
+    )
+    assert set(valid) == {c.id for c in repo.chunks(new.snapshot_id)}
+    api = client(env)
+    for old_chunk in old_chunks:
+        response = api.get(f"/knowledge-bases/{env.kb.id}/sources/chunks/{old_chunk.id}")
+        assert response.status_code == 200 and not response.json()["is_current"]
+        assert response.json()["reference"]["commit"] == old.commit
+        assert (
+            api.get(f"/knowledge-bases/{env.other_kb.id}/sources/chunks/{old_chunk.id}").status_code
+            == 404
+        )
+
+
+def test_cleanup_failure_is_separate_from_published_state_and_retries_safely(
+    environment: Environment,
+) -> None:
+    env, store = environment, FaultStore()
+    old = publish(env, manifest("1"), store)
+    store.fail_cleanup = True
+    new = publish(env, manifest("2"), store)
+    assert new.cleanup_pending
+    assert store.query(
+        snapshot_namespace(env.workspace.pinecone_namespace, old.snapshot_id), [1, 0]
+    )
+    repo = SnapshotRepository(env.session, env.workspace.id)
+    assert [s.id for s in repo.active_snapshots(env.kb.id, limit=9)] == [new.snapshot_id]
+    assert [h.id for h in view(env, store).query(env.workspace.pinecone_namespace, [1, 0])] == [
+        str(c.id) for c in repo.chunks(new.snapshot_id)
+    ]
+    store.fail_cleanup = False
+    assert not publish(env, manifest("2"), store).cleanup_pending
+    assert not store.query(
+        snapshot_namespace(env.workspace.pinecone_namespace, old.snapshot_id), [1, 0]
+    )
+
+
+def test_retired_revision_requires_explicit_restore(environment: Environment) -> None:
+    env, store = environment, FaultStore()
+    old = publish(env, manifest("1"), store)
+    new = publish(env, manifest("2"), store)
+    with pytest.raises(SnapshotError, match="explicit restore"):
+        publish(env, manifest("1"), store)
+    assert publish(env, manifest("1"), store, restore=True).snapshot_id == old.snapshot_id
+    assert not store.query(
+        snapshot_namespace(env.workspace.pinecone_namespace, new.snapshot_id), [1, 0]
+    )
+
+
+def test_head_conflict_requires_review_and_explicit_rebase(environment: Environment) -> None:
+    env, store = environment, FaultStore()
+    publish(env, manifest("1"), store)
+    store.fail_upsert = True
+    with pytest.raises(RuntimeError):
+        publish(env, manifest("2"), store)
+    store.fail_upsert = False
+    publish(env, manifest("3"), store)
+    with pytest.raises(SnapshotError, match="active commit changed"):
+        publish(env, manifest("2"), store)
+    rebased = publish(env, manifest("2"), store, rebase_staged=True)
+    assert [
+        s.id
+        for s in SnapshotRepository(env.session, env.workspace.id).active_snapshots(
+            env.kb.id, limit=9
+        )
+    ] == [rebased.snapshot_id]
+
+
+def test_integrity_failure_blocks_generation_and_source_lookup(
+    environment: Environment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env, store = environment, FaultStore()
+    result = publish(env, manifest("1"), store)
+    repo = SnapshotRepository(env.session, env.workspace.id)
+    document = repo.documents(result.snapshot_id)[0]
+    chunk = repo.chunks(result.snapshot_id)[0]
+    document.text = "tampered source"
+    env.session.commit()
+    monkeypatch.setattr("ai.rag.get_settings", lambda: Settings(retrieval_mode="lexical"))
+    llm = Mock(side_effect=AssertionError("integrity failure must precede generation"))
+    monkeypatch.setattr("ai.rag.get_llm", llm)
+    api = client(env)
+    assert api.get(f"/knowledge-bases/{env.kb.id}/sources/chunks/{chunk.id}").status_code == 409
+    assert (
+        api.post(f"/knowledge-bases/{env.kb.id}/ask", json={"question": "scope_1"}).status_code
+        == 503
+    )
+    llm.assert_not_called()
+
+
+def test_live_dense_citations_include_verified_source_reference(
+    environment: Environment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env, store = environment, FaultStore()
+    result = publish(env, manifest("1"), store)
+    monkeypatch.setattr("ai.rag.get_settings", lambda: Settings(retrieval_mode="dense"))
+    monkeypatch.setattr("ai.rag.get_embedder", Embedder)
+    monkeypatch.setattr("ai.rag.get_vector_store", lambda: store)
+    llm = Mock()
+    llm.generate.return_value = LLMResult(
+        text='{"answer":"The scope is enabled","citations":[1],"abstained":false}', model="stub"
+    )
+    monkeypatch.setattr("ai.rag.get_llm", lambda: llm)
+    response = client(env).post(f"/knowledge-bases/{env.kb.id}/ask", json={"question": "scope_1"})
+    assert response.status_code == 200
+    citation = response.json()["citations"][0]
+    assert citation["source"]["commit"] == result.commit
+    assert citation["source"]["path"] == "src/a.py"
+    assert client(env).get(citation["url"]).json()["text"] == "scope_1 = True\n# café"
+
+
+def test_scope_and_empty_publication_preconditions(environment: Environment) -> None:
+    env, store = environment, FaultStore()
+    with pytest.raises(SnapshotError, match="not found"):
+        publish_snapshot(
+            env.session,
+            workspace=env.workspace,
+            knowledge_base_id=env.other_kb.id,
+            source_id=env.source.id,
+            manifest=manifest("1"),
+            embedder=Embedder(),
+            store=store,
+            embedding_profile="stub-v1-dim2",
+        )
+    with pytest.raises(SnapshotError, match="allow_empty"):
+        publish(env, manifest("1", {}), store)
+    assert publish(env, manifest("1", {}), store, allow_empty=True).chunks == 0
+
+
+def test_same_revision_changed_policy_or_body_is_rejected(environment: Environment) -> None:
+    env, store = environment, FaultStore()
+    result = publish(env, manifest("1"), store)
+    with pytest.raises(SnapshotError, match="different content/policy"):
+        publish(env, manifest("1", {"src/a.py": "changed"}), store)
+    repo = SnapshotRepository(env.session, env.workspace.id)
+    repo.chunks(result.snapshot_id)[0].text = "corrupt child"
+    env.session.commit()
+    with pytest.raises(SnapshotError, match="staged evidence differs"):
+        publish(env, manifest("1"), store)
+
+
+@pytest.mark.parametrize("reason", ["fanout", "profiles"])
+def test_dense_snapshot_fanout_and_profile_guards_precede_embedding(
+    environment: Environment,
+    monkeypatch: pytest.MonkeyPatch,
+    reason: str,
+) -> None:
+    env, store = environment, FaultStore()
+    publish(env, manifest("1"), store)
+    second = Source(
+        id=uuid.uuid4(),
+        workspace_id=env.workspace.id,
+        knowledge_base_id=env.kb.id,
+        type="repository_snapshot",
+        status="manual",
+    )
+    env.session.add(second)
+    env.session.commit()
+    publish_snapshot(
+        env.session,
+        workspace=env.workspace,
+        knowledge_base_id=env.kb.id,
+        source_id=second.id,
+        manifest=manifest("2"),
+        embedder=Embedder(),
+        store=store,
+        embedding_profile="stub-v1-dim2" if reason == "fanout" else "different-space-dim2",
+    )
+    monkeypatch.setattr(
+        "ai.rag.get_settings",
+        lambda: Settings(
+            retrieval_mode="dense",
+            repository_max_active_sources=1 if reason == "fanout" else 8,
+        ),
+    )
+    unavailable = Mock(side_effect=AssertionError("guard must precede embedding"))
+    monkeypatch.setattr("ai.rag.get_embedder", unavailable)
+    response = client(env).post(f"/knowledge-bases/{env.kb.id}/ask", json={"question": "scope"})
+    assert response.status_code == 503
+    unavailable.assert_not_called()
+
+
+@pytest.mark.parametrize("field,value", [("start_char", -1), ("end_char", 99999), ("end_line", 99)])
+def test_invalid_coordinates_and_foreign_workspace_cannot_resolve_evidence(
+    environment: Environment,
+    field: str,
+    value: int,
+) -> None:
+    env, store = environment, FaultStore()
+    result = publish(env, manifest("1"), store)
+    chunk = SnapshotRepository(env.session, env.workspace.id).chunks(result.snapshot_id)[0]
+    assert (
+        verified_sources(
+            env.session,
+            workspace_id=uuid.uuid4(),
+            knowledge_base_id=env.kb.id,
+            chunk_ids=[chunk.id],
+            current_only=False,
+        )
+        == {}
+    )
+    setattr(chunk, field, value)
+    env.session.commit()
+    assert (
+        client(env).get(f"/knowledge-bases/{env.kb.id}/sources/chunks/{chunk.id}").status_code
+        == 409
+    )
+
+
+@pytest.mark.parametrize(
+    "vectors", [[], [[0.0, 0.0]], [[float("nan"), 0.0]], [[1.0]], [[float("inf"), 1.0]]]
+)
+def test_invalid_vectors_leave_durable_stage_unpublished(
+    environment: Environment,
+    vectors: list[list[float]],
+) -> None:
+    env, store = environment, FaultStore()
+    provider = Mock(dim=2)
+    provider.embed_documents.return_value = vectors
+    with pytest.raises(SnapshotError, match="invalid embedding vectors"):
+        publish_snapshot(
+            env.session,
+            workspace=env.workspace,
+            knowledge_base_id=env.kb.id,
+            source_id=env.source.id,
+            manifest=manifest("1"),
+            embedder=provider,
+            store=store,
+            embedding_profile="stub-v1-dim2",
+        )
+    repo = SnapshotRepository(env.session, env.workspace.id)
+    stage = repo.find(env.source.id, "1" * 40)
+    assert stage is not None and stage.state == "staging"
+    assert repo.active_snapshots(env.kb.id, limit=9) == []
+    assert ChunkRepository(env.session, env.workspace.id).list_for_kb(env.kb.id, limit=10) == []
+
+
+@pytest.mark.parametrize(
+    "target,field,value",
+    [
+        ("document", "blob_sha", "b" * 40),
+        ("document", "repository_path", "src/other.py"),
+        ("snapshot", "commit_sha", "2" * 40),
+        ("snapshot", "repository_key", "another-repository"),
+        ("chunk", "ordinal", 9),
+    ],
+)
+def test_mutated_reference_metadata_is_rejected(
+    environment: Environment,
+    target: str,
+    field: str,
+    value: str | int,
+) -> None:
+    env, store = environment, FaultStore()
+    result = publish(env, manifest("1"), store)
+    repo = SnapshotRepository(env.session, env.workspace.id)
+    snapshot = repo.find(env.source.id, result.commit)
+    chunk, document = repo.chunks(result.snapshot_id)[0], repo.documents(result.snapshot_id)[0]
+    row = {"document": document, "snapshot": snapshot, "chunk": chunk}[target]
+    setattr(row, field, value)
+    env.session.commit()
+    assert (
+        client(env).get(f"/knowledge-bases/{env.kb.id}/sources/chunks/{chunk.id}").status_code
+        == 409
+    )

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Role = Literal["system", "user", "assistant"]
 
@@ -23,6 +23,33 @@ class LLMResult(BaseModel):
     eval_count: int | None = None
 
 
+class SourceReference(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    repository_key: str
+    commit: str = Field(pattern=r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+    blob: str = Field(pattern=r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+    path: str
+    content_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    start_char: int = Field(ge=0)
+    end_char: int = Field(ge=1)
+    start_line: int = Field(ge=1)
+    end_line: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def check_range(self) -> SourceReference:
+        if self.end_char <= self.start_char or self.end_line < self.start_line:
+            raise ValueError("invalid source range")
+        return self
+
+
+class SourceExcerpt(BaseModel):
+    chunk_id: str
+    document_id: str
+    reference: SourceReference
+    text: str
+    is_current: bool
+
+
 class Citation(BaseModel):
     """A reference back to a retrieved chunk that supports the answer."""
 
@@ -31,6 +58,7 @@ class Citation(BaseModel):
     title: str | None = None
     url: str | None = None
     snippet: str | None = None
+    source: SourceReference | None = None
 
 
 class GroundedAnswer(BaseModel):

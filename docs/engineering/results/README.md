@@ -221,3 +221,26 @@ not establish a speedup or a production SLO. Only development queries ran, with 
 questions still reserved and independent human review pending. All new flags remain off.
 Validation: 192 tests, Ruff, and mypy over 100 source files pass. See
 [ADR 0004](../decisions/0004-structured-context.md) and [Lesson 7](../07-structured-context.md).
+
+## Repository source-resolution smoke — 2026-12-19
+
+The [snapshot smoke report](2026-12-19-snapshot-smoke.json) records real Git capture of
+`ai/chunking.py` at commit `024e6835a1d07d2ff63a3dd539155a03cba8f8e3`, real Nomic embedding,
+snapshot publication, live hybrid retrieval, and resolution of the original lines 1–53.
+The resolved blob is `1b56b2b3f5a87ec98499a03275b6fab2cac8d6ac`; source hashes and character
+bounds bind the returned text to the captured file. The report pins the embedding digest,
+prefixes, source commit/tree, manifest digest, and measured implementation hash.
+
+This run uses one file/one child, isolated SQLite with copied JSON-compatible DDL, and
+in-memory exact vectors. It writes no application DB/persistent vectors and generates no
+answer. Its timings describe only that serial functional trace; they are not retrieval-quality
+scores, complete API latency, or PostgreSQL/Pinecone load measurements. No golden-set or
+reserved test questions were used as a new model-selection evaluation.
+
+Publication/failure tests separately exercise updates, deletes, renames, old source lookup,
+scoping, stage isolation, conflicts, restore, invalid vectors, and integrity failures. All
+241 tests, Ruff, and mypy over 110 files pass. The new migration is round-trip tested on
+representative SQLite legacy tables and compiled for PostgreSQL, but the configured local
+PostgreSQL login is rejected and the application DB migration is not applied. See
+[ADR 0005](../decisions/0005-versioned-source-provenance.md) and
+[Lesson 8](../08-versioned-source-provenance.md) for reproduction and remaining rollout gates.

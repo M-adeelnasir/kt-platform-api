@@ -134,6 +134,32 @@ class Source(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="connected")
 
 
+class RepositorySnapshot(Base, TimestampMixin):
+    __tablename__ = "repository_snapshots"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    source_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sources.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    repository_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    commit_sha: Mapped[str] = mapped_column(String(64), nullable=False)
+    tree_sha: Mapped[str] = mapped_column(String(64), nullable=False)
+    manifest_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    embedding_profile: Mapped[str] = mapped_column(String(255), nullable=False)
+    expected_head: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    state: Mapped[str] = mapped_column(String(16), nullable=False, default="staging")
+    __table_args__ = (
+        Index("ix_repository_snapshot_source_commit", "source_id", "commit_sha", unique=True),
+    )
+
+
 class Document(Base, TimestampMixin):
     __tablename__ = "documents"
 
@@ -151,6 +177,14 @@ class Document(Base, TimestampMixin):
     raw_ref: Mapped[str | None] = mapped_column(Text, nullable=True)  # blob pointer (R2/S3 key)
     text: Mapped[str | None] = mapped_column(Text, nullable=True)
     fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    snapshot_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("repository_snapshots.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    repository_path: Mapped[str | None] = mapped_column(String(384), nullable=True)
+    blob_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    content_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     __table_args__ = (
         Index("ix_documents_source_external", "source_id", "external_id", unique=True),
@@ -173,6 +207,10 @@ class Chunk(Base):
     text: Mapped[str] = mapped_column(Text, nullable=False)
     token_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     embedded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    start_char: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    end_char: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    start_line: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    end_line: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     __table_args__ = (Index("ix_chunks_document_ordinal", "document_id", "ordinal", unique=True),)
 

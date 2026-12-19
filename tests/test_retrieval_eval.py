@@ -131,6 +131,9 @@ def test_live_retrieval_preserves_scope_and_ranking(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr("ai.rag.DocumentRepository", document_repository)
     monkeypatch.setattr("ai.rag.get_embedder", FixtureEmbedder)
     monkeypatch.setattr("ai.rag.get_vector_store", lambda: store)
+    snapshots = Mock()
+    snapshots.active_snapshots.return_value = []
+    monkeypatch.setattr("ai.rag.SnapshotRepository", Mock(return_value=snapshots))
     session = Mock(spec=Session)
 
     result = retrieve(

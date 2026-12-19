@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy.orm import Session
@@ -27,8 +27,9 @@ from ai.lexical import BM25Index, LexicalRecord
 from ai.providers import get_embedder, get_llm, get_reranker
 from ai.reranker import RerankingError, rerank_candidates
 from ai.retrieval import RetrievalCapacityError, RetrievalMode, retrieve_candidates
-from ai.types import Citation, GroundedAnswer, LLMMessage
+from ai.types import Citation, GroundedAnswer, LLMMessage, SourceReference
 from config import get_settings
+from core.provenance import verified_sources
 from data.models import Workspace
 from data.repositories import (
     ChunkRepository,
@@ -36,7 +37,9 @@ from data.repositories import (
     KnowledgeBaseRepository,
     QaQueryRepository,
 )
+from data.snapshots import SnapshotRepository
 from vector import get_vector_store
+from vector.snapshots import SnapshotSearchView
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +69,7 @@ class RetrievedChunk:
     url: str | None
     parent_id: str | None = None
     retrieval_role: str = "matched"
+    source: SourceReference | None = None
 
 
 def retrieve(
@@ -129,10 +133,26 @@ def retrieve(
                 for c in corpus
             ],
         )
+    vector_store = None
+    if retrieval_mode != "lexical":
+        active = SnapshotRepository(session, workspace.id).active_snapshots(
+            knowledge_base_id,
+            limit=settings.repository_max_active_sources + 1,
+        )
+        if len(active) > settings.repository_max_active_sources:
+            raise RetrievalCapacityError("active repository source search budget exceeded")
+        if len({s.embedding_profile for s in active}) > 1:
+            raise RetrievalCapacityError("active repository embedding profiles differ")
+        raw_store = get_vector_store()
+        vector_store = (
+            SnapshotSearchView(raw_store, workspace.pinecone_namespace, [s.id for s in active])
+            if active
+            else raw_store
+        )
     matches = retrieve_candidates(
         query,
         embedder=get_embedder() if retrieval_mode != "lexical" else None,
-        store=get_vector_store() if retrieval_mode != "lexical" else None,
+        store=vector_store,
         namespace=workspace.pinecone_namespace,
         top_k=selection_k,
         metadata_filter={"knowledge_base_id": str(knowledge_base_id)},
@@ -157,6 +177,7 @@ def retrieve(
             top_k=top_k,
         )
     doc_cache: dict[uuid.UUID, tuple[str | None, str | None]] = {}
+    snapshot_documents: set[uuid.UUID] = set()
 
     if settings.parent_expansion_enabled:
         anchors = [chunks[uuid.UUID(m.id)] for m in matches if uuid.UUID(m.id) in chunks]
@@ -177,6 +198,8 @@ def retrieve(
             continue  # vector exists but row was deleted — skip
         if chunk.document_id not in doc_cache:
             doc = doc_repo.get(chunk.document_id)
+            if doc and getattr(doc, "snapshot_id", None) is not None:
+                snapshot_documents.add(chunk.document_id)
             doc_cache[chunk.document_id] = (doc.title if doc else None, doc.url if doc else None)
         title, url = doc_cache[chunk.document_id]
         retrieved.append(
@@ -194,6 +217,8 @@ def retrieve(
         for chunk in chunks.values():
             if chunk.document_id not in doc_cache:
                 doc = doc_repo.get(chunk.document_id)
+                if doc and getattr(doc, "snapshot_id", None) is not None:
+                    snapshot_documents.add(chunk.document_id)
                 doc_cache[chunk.document_id] = (
                     doc.title if doc else None,
                     doc.url if doc else None,
@@ -232,6 +257,24 @@ def retrieve(
             len(plan.chunks),
             len(plan.skipped),
         )
+    if snapshot_documents:
+        refs = verified_sources(
+            session,
+            workspace_id=workspace.id,
+            knowledge_base_id=knowledge_base_id,
+            chunk_ids=[c.chunk_id for c in retrieved if c.document_id in snapshot_documents],
+        )
+        retrieved = [
+            replace(
+                c,
+                source=refs[c.chunk_id].reference,
+                url=f"/knowledge-bases/{knowledge_base_id}/sources/chunks/{c.chunk_id}",
+            )
+            if c.document_id in snapshot_documents
+            else c
+            for c in retrieved
+            if c.document_id not in snapshot_documents or c.chunk_id in refs
+        ]
     return retrieved
 
 
@@ -244,6 +287,7 @@ class ContextChunk:
     text: str
     title: str | None = None
     url: str | None = None
+    source: SourceReference | None = None
 
 
 def _build_context(chunks: list[ContextChunk]) -> str:
@@ -312,6 +356,7 @@ def answer_question(
             text=c.text,
             title=c.title,
             url=c.url,
+            source=c.source,
         )
         for c in retrieved
     ]
@@ -369,6 +414,7 @@ def _parse_answer(raw_text: str, chunks: list[ContextChunk]) -> GroundedAnswer:
                 title=c.title,
                 url=c.url,
                 snippet=c.text[:240],
+                source=c.source,
             )
         )
     return GroundedAnswer(answer=answer_text, citations=citations, abstained=False)

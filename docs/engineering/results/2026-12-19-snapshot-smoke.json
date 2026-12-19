@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-19T20:36:08.819127+00:00",
+  "snapshot_commit": "024e6835a1d07d2ff63a3dd539155a03cba8f8e3",
+  "snapshot_tree": "ef6eb767d027962e8bab779ce354bf6ac6c029a8",
+  "manifest_sha256": "d4a1d7643fe1e17e7ab78250ea8b87850ecd826c13c1766a98ec2af0bbb43e39",
+  "include": [
+    "ai/chunking.py"
+  ],
+  "publication": {
+    "source_id": "df27b772-c2d8-54e4-a5d8-b7b14a6952fc",
+    "snapshot_id": "f1e5e62f-3f11-5e08-9320-b7943d1590c5",
+    "commit": "024e6835a1d07d2ff63a3dd539155a03cba8f8e3",
+    "files": 1,
+    "chunks": 1,
+    "cleanup_pending": false
+  },
+  "question": "What default word-window size and overlap are configured?",
+  "embed_model": "nomic-embed-text:latest",
+  "embed_digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+  "embed_dim": 768,
+  "document_prefix": "search_document: ",
+  "query_prefix": "search_query: ",
+  "embedding_truncate": false,
+  "publication_ms": 2438.136499840766,
+  "retrieval_ms": 58.39329957962036,
+  "source_lookup_ms": 2.031200099736452,
+  "evidence": [
+    {
+      "chunk_id": "bb23b31a-1f9f-538d-9207-758e48d1d3cb",
+      "document_id": "db93d04c-7ec4-5eb4-b545-97fcc1f0f4e9",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "024e6835a1d07d2ff63a3dd539155a03cba8f8e3",
+        "blob": "1b56b2b3f5a87ec98499a03275b6fab2cac8d6ac",
+        "path": "ai/chunking.py",
+        "content_sha256": "20af7fddbdaac39e1ef8663675ff92c8225a15f532042ce03aac256fa24f27e2",
+        "start_char": 0,
+        "end_char": 1539,
+        "start_line": 1,
+        "end_line": 53
+      },
+      "text": "\"\"\"Text chunking for the RAG pipeline (plan \u00a77: ~500-800 tokens, ~15% overlap).\n\nToken counting is approximated by word count (~1.33 tokens/word for English) to avoid a\ntokenizer dependency on the MVP. Chunks carry their ordinal so retrieval can cite position.\n\"\"\"\n\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\n\nWORDS_PER_CHUNK = 450  # ~600 tokens\nOVERLAP_WORDS = 68  # ~15% overlap\n_TOKENS_PER_WORD = 1.33\n\n\n@dataclass(frozen=True)\nclass TextChunk:\n    ordinal: int\n    text: str\n    token_count: int\n\n\ndef estimate_tokens(text: str) -> int:\n    return int(len(text.split()) * _TOKENS_PER_WORD)\n\n\ndef chunk_text(\n    text: str,\n    words_per_chunk: int = WORDS_PER_CHUNK,\n    overlap_words: int = OVERLAP_WORDS,\n) -> list[TextChunk]:\n    \"\"\"Split text into overlapping word-windows. Returns [] for empty/whitespace input.\"\"\"\n    words = text.split()\n    if not words:\n        return []\n    if overlap_words >= words_per_chunk:\n        raise ValueError(\"overlap_words must be smaller than words_per_chunk\")\n\n    step = words_per_chunk - overlap_words\n    chunks: list[TextChunk] = []\n    ordinal = 0\n    for start in range(0, len(words), step):\n        window = words[start : start + words_per_chunk]\n        if not window:\n            break\n        chunk_str = \" \".join(window)\n        chunks.append(\n            TextChunk(ordinal=ordinal, text=chunk_str, token_count=estimate_tokens(chunk_str))\n        )\n        ordinal += 1\n        if start + words_per_chunk >= len(words):\n            break\n    return chunks",
+      "is_current": true
+    }
+  ],
+  "storage": "isolated SQLite with JSON-compatible DDL + exact cosine vectors",
+  "live_retrieval_adapter_exercised": true,
+  "answer_generation_run": false,
+  "production_database_or_vectors_written": false,
+  "quality_or_load_benchmark": false,
+  "implementation_sha256": "9881deeb339fcbacf03cb29c9fba29a3bb0e25dc537a167c6fc0da7c0929ce7e",
+  "implementation_starting_revision": "024e6835a1d07d2ff63a3dd539155a03cba8f8e3",
+  "python": "3.12.10",
+  "platform": "Windows-11-10.0.26300-SP0"
+}

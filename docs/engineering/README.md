@@ -215,11 +215,21 @@ inventing a universal target or summing unrelated metrics into a single winner s
 - [x] Validate this first structured-context slice: 192 tests, Ruff, and mypy (100 files) pass.
 - [ ] Structured-context teach-back, independent pooled-label review, Markdown quality cases,
   full-prompt generation-tokenizer budgets, and deployment load gates.
-- [ ] Complete source-provenance ingestion before adding AST-based code children/parents.
+- [x] Implement the repository-source provenance prerequisite: committed allowlisted Git
+  capture, staged publication, isolated snapshot indexes, current-revision reads, and exact
+  historical commit/blob/path/line source lookup. See [ADR 0005](decisions/0005-versioned-source-provenance.md).
+- [x] Add retry/cleanup/conflict/restore behavior and update/delete/rename/scoping coverage;
+  record a real Git/model/live-retrieval source-resolution smoke using isolated storage.
+- [x] Validate this implementation: 241 tests, Ruff, and mypy (110 files) pass; exercise the
+  migration up/down on representative SQLite tables and compile PostgreSQL DDL.
+- [ ] Correct local PostgreSQL authentication and apply/verify the migration there before
+  running the updated API; test PostgreSQL concurrency and vector-backend readiness.
+- [ ] Complete incremental blob/embedding reuse, stage/history retention, derived-artifact
+  invalidation, other-connector freshness, operational load gates, and provenance teach-back.
 
-Next implementation: read-only repository snapshots with immutable commit/blob/path/line evidence
-and explicit freshness/update handling. This is the dependency for AST-aware chunking and code
-discovery. The [structured-context lesson](07-structured-context.md),
+Next implementation: Python AST-aware children and parent sections that retain the indexed
+commit and exact original source spans. The [provenance lesson](08-versioned-source-provenance.md),
+[structured-context lesson](07-structured-context.md),
 [reranking lesson](06-cross-encoder-reranking.md),
 [hybrid-search lesson](05-hybrid-retrieval.md),
 [model-selection experiment](04-model-selection.md), and

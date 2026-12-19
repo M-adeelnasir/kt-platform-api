@@ -6,6 +6,7 @@
 # --- Dev fallback vector store ---
 .local_vectors/
 .models/
+.repository_snapshots/
 
 # --- Python ---
 __pycache__/

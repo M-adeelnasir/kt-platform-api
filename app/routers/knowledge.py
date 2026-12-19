@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from ai.rag import answer_question
 from ai.reranker import RerankingError
 from ai.retrieval import RetrievalCapacityError
-from ai.types import GroundedAnswer
+from ai.types import GroundedAnswer, SourceExcerpt
 from app.deps import RequestContext, db_session, get_request_context
 from app.schemas import (
     AskRequest,
@@ -27,6 +27,7 @@ from app.schemas import (
     OnboardingViewOut,
     UnansweredQuestionOut,
 )
+from core.provenance import ProvenanceError, verified_sources
 from data.repositories import (
     EmployeeRepository,
     KnowledgeBaseRepository,
@@ -123,11 +124,36 @@ def ask(
         return answer_question(
             session, workspace=ctx.workspace, knowledge_base_id=kb_id, question=body.question
         )
-    except (RetrievalCapacityError, RerankingError) as exc:
+    except (RetrievalCapacityError, RerankingError, ProvenanceError) as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Knowledge search is temporarily unavailable.",
         ) from exc
+
+
+@router.get("/{kb_id}/sources/chunks/{chunk_id}", response_model=SourceExcerpt)
+def get_source_chunk(
+    kb_id: uuid.UUID,
+    chunk_id: uuid.UUID,
+    ctx: RequestContext = Depends(get_request_context),
+    session: Session = Depends(db_session),
+) -> SourceExcerpt:
+    _require_kb(session, ctx, kb_id)
+    try:
+        sources = verified_sources(
+            session,
+            workspace_id=ctx.workspace_id,
+            knowledge_base_id=kb_id,
+            chunk_ids=[chunk_id],
+            current_only=False,
+        )
+    except ProvenanceError as exc:
+        raise HTTPException(
+            status_code=409, detail="Stored source failed integrity checks."
+        ) from exc
+    if chunk_id not in sources:
+        raise HTTPException(status_code=404, detail="Source evidence not found")
+    return sources[chunk_id]
 
 
 @router.post("/{kb_id}/synthesize", response_model=JobEnqueuedResponse)

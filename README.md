@@ -87,6 +87,8 @@ The [reranking lesson](docs/engineering/06-cross-encoder-reranking.md) adds an o
 CPU cross-encoder, token-window budgets, explicit failures, and fixed-pool quality comparisons.
 The [structured-context lesson](docs/engineering/07-structured-context.md) separates lexical
 headers from parent expansion, preserves child citations, and measures context coverage and cost.
+The [source-provenance lesson](docs/engineering/08-versioned-source-provenance.md) adds committed
+Git snapshots, staged publication, historical source lookup, and commit/blob/path/line citations.
 The roadmap distinguishes implemented behavior from planned capabilities and measured results.
 
 ## Tech stack

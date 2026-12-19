@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from sqlalchemy import Select, and_, case, func, or_, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from data.models import (
     AuditLog,
@@ -25,9 +26,23 @@ from data.models import (
     KnowledgeItem,
     Member,
     QaQuery,
+    RepositorySnapshot,
     Source,
     Workspace,
 )
+
+
+def _current_evidence() -> ColumnElement[bool]:
+    return or_(
+        and_(Document.snapshot_id.is_(None), Source.type != "repository_snapshot"),
+        and_(
+            Source.type == "repository_snapshot",
+            RepositorySnapshot.state == "ready",
+            RepositorySnapshot.source_id == Source.id,
+            RepositorySnapshot.workspace_id == Source.workspace_id,
+            RepositorySnapshot.commit_sha == Source.sync_cursor,
+        ),
+    )
 
 
 class WorkspaceRepository:
@@ -325,12 +340,14 @@ class DocumentRepository(ScopedRepository):
             )
             .join(Source, Document.source_id == Source.id)
             .join(KnowledgeBase, Source.knowledge_base_id == KnowledgeBase.id)
+            .outerjoin(RepositorySnapshot, Document.snapshot_id == RepositorySnapshot.id)
             .where(
                 Document.workspace_id == self.workspace_id,
                 Source.workspace_id == self.workspace_id,
                 KnowledgeBase.workspace_id == self.workspace_id,
                 Source.knowledge_base_id == knowledge_base_id,
                 Document.id.in_(list(document_ids)),
+                _current_evidence(),
             )
         )
         return {
@@ -375,15 +392,18 @@ class DocumentRepository(ScopedRepository):
         return self._session.scalars(stmt).first()
 
     def list_for_kb(self, knowledge_base_id: uuid.UUID) -> Sequence[Document]:
-        """All documents belonging to a KB (joined through their sources). Used to give the
-        interview engine material to ground questions on.
-        """
+        """Current scoped documents for interview/synthesis; historical evidence is explicit."""
         stmt = (
             select(Document)
             .join(Source, Document.source_id == Source.id)
+            .join(KnowledgeBase, Source.knowledge_base_id == KnowledgeBase.id)
+            .outerjoin(RepositorySnapshot, Document.snapshot_id == RepositorySnapshot.id)
             .where(
                 Document.workspace_id == self.workspace_id,
+                Source.workspace_id == self.workspace_id,
+                KnowledgeBase.workspace_id == self.workspace_id,
                 Source.knowledge_base_id == knowledge_base_id,
+                _current_evidence(),
             )
             .order_by(Document.created_at.desc())
         )
@@ -428,12 +448,15 @@ class ChunkRepository(ScopedRepository):
         self._session.flush()
         return chunk
 
-    def _for_kb(self, knowledge_base_id: uuid.UUID) -> Select[tuple[Chunk]]:
-        return (
+    def _for_kb(
+        self, knowledge_base_id: uuid.UUID, *, current_only: bool = True
+    ) -> Select[tuple[Chunk]]:
+        stmt = (
             select(Chunk)
             .join(Document, Chunk.document_id == Document.id)
             .join(Source, Document.source_id == Source.id)
             .join(KnowledgeBase, Source.knowledge_base_id == KnowledgeBase.id)
+            .outerjoin(RepositorySnapshot, Document.snapshot_id == RepositorySnapshot.id)
             .where(
                 Chunk.workspace_id == self.workspace_id,
                 Document.workspace_id == self.workspace_id,
@@ -442,6 +465,28 @@ class ChunkRepository(ScopedRepository):
                 Source.knowledge_base_id == knowledge_base_id,
             )
         )
+        return stmt.where(_current_evidence()) if current_only else stmt
+
+    def evidence_rows(
+        self,
+        knowledge_base_id: uuid.UUID,
+        chunk_ids: Sequence[uuid.UUID],
+        *,
+        current_only: bool = True,
+    ) -> list[tuple[Chunk, Document, RepositorySnapshot | None]]:
+        if not chunk_ids:
+            return []
+        stmt = (
+            self._for_kb(knowledge_base_id, current_only=current_only)
+            .add_columns(
+                Document,
+                RepositorySnapshot,
+            )
+            .where(Chunk.id.in_(list(chunk_ids)))
+        )
+        return [
+            (chunk, document, snapshot) for chunk, document, snapshot in self._session.execute(stmt)
+        ]
 
     def list_for_kb(self, knowledge_base_id: uuid.UUID, *, limit: int) -> Sequence[Chunk]:
         if type(limit) is not int or limit < 1:

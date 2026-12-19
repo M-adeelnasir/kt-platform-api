@@ -6,6 +6,7 @@ tokenizer dependency on the MVP. Chunks carry their ordinal so retrieval can cit
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 WORDS_PER_CHUNK = 450  # ~600 tokens
@@ -51,3 +52,38 @@ def chunk_text(
         if start + words_per_chunk >= len(words):
             break
     return chunks
+
+
+@dataclass(frozen=True)
+class SourceChunk:
+    ordinal: int
+    text: str
+    token_count: int
+    start_char: int
+    end_char: int
+    start_line: int
+    end_line: int
+
+
+def chunk_source(text: str) -> list[SourceChunk]:
+    """The existing word policy with exact offsets in unmodified decoded UTF-8 source."""
+    words = list(re.finditer(r"\S+", text))
+    result = []
+    for ordinal, start in enumerate(range(0, len(words), WORDS_PER_CHUNK - OVERLAP_WORDS)):
+        window = words[start : start + WORDS_PER_CHUNK]
+        lo, hi = window[0].start(), window[-1].end()
+        body = " ".join(w.group() for w in window)
+        result.append(
+            SourceChunk(
+                ordinal,
+                body,
+                estimate_tokens(body),
+                lo,
+                hi,
+                text.count("\n", 0, lo) + 1,
+                text.count("\n", 0, hi - 1) + 1,
+            )
+        )
+        if start + WORDS_PER_CHUNK >= len(words):
+            break
+    return result
