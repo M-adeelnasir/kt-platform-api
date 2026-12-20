@@ -13,8 +13,10 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ai.code_chunking import WORD_POLICY, ChunkPolicy
+
 OBJECT_ID = r"(?:[0-9a-f]{40}|[0-9a-f]{64})"
-POLICY: Literal["git-utf8-words450-overlap68-v1"] = "git-utf8-words450-overlap68-v1"
+POLICY = WORD_POLICY
 DENIED_PARTS = {
     ".git",
     ".venv",
@@ -114,7 +116,7 @@ class SnapshotFile(BaseModel):
 class SnapshotManifest(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     schema_version: Literal[1] = 1
-    policy: Literal["git-utf8-words450-overlap68-v1"] = POLICY
+    policy: ChunkPolicy = WORD_POLICY
     repository_key: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$")
     commit: str = Field(pattern=f"^{OBJECT_ID}$")
     tree: str = Field(pattern=f"^{OBJECT_ID}$")
@@ -206,6 +208,7 @@ def capture_repository(
     repository_key: str,
     include: list[str],
     limits: CaptureLimits | None = None,
+    policy: ChunkPolicy = WORD_POLICY,
 ) -> SnapshotManifest:
     limits = limits or CaptureLimits()
     if not include or any(not valid_path(p) or denied_path(p) for p in include):
@@ -265,6 +268,7 @@ def capture_repository(
             SnapshotFile(path=path, blob=oid.decode("ascii"), text=text, sha256=text_hash(text))
         )
     return SnapshotManifest(
+        policy=policy,
         repository_key=repository_key,
         commit=commit,
         tree=tree,

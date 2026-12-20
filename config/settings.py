@@ -68,6 +68,7 @@ class Settings(BaseSettings):
     parent_expansion_enabled: bool = False
     context_max_bytes: int = Field(default=16384, ge=256, le=100000)
     context_max_chunks: int = Field(default=12, ge=1, le=32)
+    context_max_parent_children: int = Field(default=64, ge=2, le=128)
     repository_max_active_sources: int = Field(default=8, ge=1, le=32)
     rerank_enabled: bool = False
     rerank_model_path: str = ".models/reranker/minilm-l6-v2"

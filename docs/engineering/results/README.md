@@ -244,3 +244,28 @@ representative SQLite legacy tables and compiled for PostgreSQL, but the configu
 PostgreSQL login is rejected and the application DB migration is not applied. See
 [ADR 0005](../decisions/0005-versioned-source-provenance.md) and
 [Lesson 8](../08-versioned-source-provenance.md) for reproduction and remaining rollout gates.
+
+## AST-aware code chunking — 2026-12-20
+
+The [three-way development report](2026-12-20-code-chunking-dev-k5.json) keeps frozen source
+labels, Nomic, hybrid controls, and final k=5 fixed. Legacy windows/raw lines/AST produce
+79/78/436 children with mean sizes 263.34/244.92/43.82 words. Complete source-span union
+coverage@5 is **0.8833/0.8333/0.4750**; first-completed-span MRR is 0.8375/0.8333/0.5267.
+
+AST has zero coverage wins, eleven losses, and nine ties. Parent expansion leaves coverage
+unchanged while adding context bytes. Coarse file nDCG is 0.8896/0.8540/0.7977, a separate
+file-level diagnostic rather than the earlier passage nDCG. Right-file/wrong-function hits
+explain several AST misses; union coverage prevents duplicate or partial fragments from
+being reported as complete evidence. No labels were tuned and six test questions stay reserved.
+
+All variants share a maximum 16 KB / 12-child context budget but consume different amounts.
+AST anchors average 4253.38 bytes, versus 13537.21 for legacy windows. Therefore a fixed five
+much smaller chunks is not an equal-context comparison. Word windows remain the default;
+symbol/module context and budget-aware selection require separate measured experiments.
+
+The [AST snapshot smoke](2026-12-20-ast-snapshot-smoke.json) independently exercises real Git,
+Nomic, AST publication, live hybrid retrieval, and exact source lookup on one committed file
+with six children. It uses isolated SQLite/in-memory vectors, generates no answer, and does
+not modify the application DB/index. Real PostgreSQL application is still pending a valid
+local connection. All 263 tests, Ruff, and mypy (115 files) pass. See
+[ADR 0006](../decisions/0006-python-ast-chunking.md) and [Lesson 9](../09-python-ast-chunking.md).

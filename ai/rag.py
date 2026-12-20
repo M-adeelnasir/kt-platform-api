@@ -16,8 +16,6 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy.orm import Session
 
 from ai.context import (
-    PARENT_SIZE,
-    EvidenceChunk,
     SearchDocument,
     context_block,
     plan_context,
@@ -30,12 +28,14 @@ from ai.retrieval import RetrievalCapacityError, RetrievalMode, retrieve_candida
 from ai.types import Citation, GroundedAnswer, LLMMessage, SourceReference
 from config import get_settings
 from core.provenance import verified_sources
+from core.source_structure import SourceStructure
 from data.models import Workspace
 from data.repositories import (
     ChunkRepository,
     DocumentRepository,
     KnowledgeBaseRepository,
     QaQueryRepository,
+    SourceRepository,
 )
 from data.snapshots import SnapshotRepository
 from vector import get_vector_store
@@ -90,6 +90,7 @@ def retrieve(
         raise RerankingError("reranker candidate budget is smaller than final cutoff")
     chunk_repo = ChunkRepository(session, workspace.id)
     doc_repo = DocumentRepository(session, workspace.id)
+    structure = SourceStructure(doc_repo, SourceRepository(session, workspace.id))
     lexical_index = None
     if retrieval_mode != "dense":
         corpus = chunk_repo.list_for_kb(knowledge_base_id, limit=settings.lexical_max_chunks + 1)
@@ -113,7 +114,7 @@ def retrieve(
             ):
                 raise RetrievalCapacityError("search-header Markdown budget exceeded")
             lexical_texts = search_texts(
-                [EvidenceChunk(str(c.id), str(c.document_id), c.ordinal, c.text) for c in corpus],
+                [structure.evidence(c) for c in corpus],
                 {
                     str(cid): SearchDocument(str(cid), d.title, d.markdown)
                     for cid, d in documents.items()
@@ -181,14 +182,9 @@ def retrieve(
 
     if settings.parent_expansion_enabled:
         anchors = [chunks[uuid.UUID(m.id)] for m in matches if uuid.UUID(m.id) in chunks]
-        positions = [
-            (c.document_id, ordinal)
-            for c in anchors
-            for ordinal in range(
-                (c.ordinal // PARENT_SIZE) * PARENT_SIZE,
-                (c.ordinal // PARENT_SIZE + 1) * PARENT_SIZE,
-            )
-        ]
+        positions = structure.positions(
+            anchors, max_parent_children=settings.context_max_parent_children
+        )
         chunks = {c.id: c for c in chunk_repo.get_by_positions(knowledge_base_id, positions)}
 
     retrieved: list[RetrievedChunk] = []
@@ -223,13 +219,7 @@ def retrieve(
                     doc.title if doc else None,
                     doc.url if doc else None,
                 )
-            evidence[str(chunk.id)] = EvidenceChunk(
-                str(chunk.id),
-                str(chunk.document_id),
-                chunk.ordinal,
-                chunk.text,
-                doc_cache[chunk.document_id][0],
-            )
+            evidence[str(chunk.id)] = structure.evidence(chunk, doc_cache[chunk.document_id][0])
         plan = plan_context(
             [evidence[str(c.chunk_id)] for c in retrieved],
             list(evidence.values()),

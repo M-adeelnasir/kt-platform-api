@@ -243,3 +243,30 @@ def test_sha256_git_object_format_interoperates_with_capture(tmp_path: Path) -> 
     captured = capture_repository(tmp_path, revision="HEAD", repository_key="test", include=["src"])
     assert len(captured.commit) == len(captured.tree) == len(captured.files[0].blob) == 64
     assert captured.files[0].blob == git(tmp_path, "rev-parse", "HEAD:src/a.py")
+
+
+def test_cli_records_explicit_ast_policy_without_publishing(
+    repository: Path, tmp_path: Path
+) -> None:
+    from ai.code_chunking import AST_POLICY
+
+    output = tmp_path / "ast-manifest.json"
+    assert (
+        main(
+            [
+                "--repo",
+                str(repository),
+                "--repository-key",
+                "test",
+                "--include",
+                "src",
+                "--chunking-policy",
+                AST_POLICY,
+                "--output",
+                str(output),
+            ]
+        )
+        == 0
+    )
+    captured = SnapshotManifest.model_validate_json(output.read_text(encoding="utf-8"))
+    assert captured.policy == AST_POLICY

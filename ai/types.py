@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ai.code_chunking import WORD_POLICY, ChunkPolicy
+
 Role = Literal["system", "user", "assistant"]
 
 
@@ -34,6 +36,8 @@ class SourceReference(BaseModel):
     end_char: int = Field(ge=1)
     start_line: int = Field(ge=1)
     end_line: int = Field(ge=1)
+    chunking_policy: ChunkPolicy = WORD_POLICY
+    symbol: str | None = None
 
     @model_validator(mode="after")
     def check_range(self) -> SourceReference:

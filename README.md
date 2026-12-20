@@ -89,6 +89,8 @@ The [structured-context lesson](docs/engineering/07-structured-context.md) separ
 headers from parent expansion, preserves child citations, and measures context coverage and cost.
 The [source-provenance lesson](docs/engineering/08-versioned-source-provenance.md) adds committed
 Git snapshots, staged publication, historical source lookup, and commit/blob/path/line citations.
+The [Python AST lesson](docs/engineering/09-python-ast-chunking.md) adds versioned definition
+chunks and semantic parents, with a measured regression that keeps word windows as the default.
 The roadmap distinguishes implemented behavior from planned capabilities and measured results.
 
 ## Tech stack

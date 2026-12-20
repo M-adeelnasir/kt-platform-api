@@ -8,6 +8,8 @@ from collections.abc import Sequence
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from ai.chunking import SourceChunk
+from ai.code_chunking import AST_POLICY, WORD_POLICY, source_chunks
 from ai.types import SourceExcerpt, SourceReference
 from core.repository_snapshot import blob_hash, text_hash, valid_path
 from data.repositories import ChunkRepository, SourceRepository
@@ -32,6 +34,7 @@ def verified_sources(
     )
     result = {}
     sources = {}
+    structures: dict[uuid.UUID, list[SourceChunk]] = {}
     for chunk, document, snapshot in rows:
         if snapshot is None or snapshot.state != "ready":
             continue
@@ -67,8 +70,29 @@ def verified_sources(
             ):
                 raise ValueError("source offsets missing or outside source")
             original = text[chunk.start_char : chunk.end_char]
+            policy = (source.config_json or {}).get("chunking_policy", WORD_POLICY)
+            symbol = None
+            if policy == AST_POLICY and document.repository_path.casefold().endswith(".py"):
+                if document.id not in structures:
+                    structures[document.id] = source_chunks(text, document.repository_path, policy)
+                pieces = structures[document.id]
+                if not 0 <= chunk.ordinal < len(pieces):
+                    raise ValueError("AST ordinal outside source")
+                piece = pieces[chunk.ordinal]
+                if (piece.start_char, piece.end_char, piece.text) != (
+                    chunk.start_char,
+                    chunk.end_char,
+                    chunk.text,
+                ):
+                    raise ValueError("AST child differs from versioned structure")
+                symbol = piece.symbol
+                matches_text = original == chunk.text
+            else:
+                matches_text = (
+                    policy in (WORD_POLICY, AST_POLICY) and " ".join(original.split()) == chunk.text
+                )
             if (
-                " ".join(original.split()) != chunk.text
+                not matches_text
                 or chunk.id
                 != uuid.uuid5(document.id, f"{chunk.ordinal}:{chunk.start_char}:{chunk.end_char}")
                 or text.count("\n", 0, chunk.start_char) + 1 != chunk.start_line
@@ -85,6 +109,8 @@ def verified_sources(
                 end_char=chunk.end_char,
                 start_line=chunk.start_line,
                 end_line=chunk.end_line,
+                chunking_policy=policy,
+                symbol=symbol,
             )
         except (ValueError, ValidationError) as exc:
             raise ProvenanceError("stored repository evidence failed integrity checks") from exc

@@ -63,6 +63,8 @@ class SourceChunk:
     end_char: int
     start_line: int
     end_line: int
+    parent_key: str | None = None
+    symbol: str | None = None
 
 
 def chunk_source(text: str) -> list[SourceChunk]:

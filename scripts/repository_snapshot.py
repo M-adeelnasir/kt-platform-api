@@ -15,6 +15,7 @@ from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 
+from ai.code_chunking import AST_POLICY, WORD_POLICY
 from ai.embedder import Embedder
 from core.repository_snapshot import SnapshotError, capture_repository
 
@@ -43,6 +44,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repository-key", required=True)
     parser.add_argument("--revision", default="HEAD")
     parser.add_argument("--include", action="append", required=True)
+    parser.add_argument("--chunking-policy", choices=[WORD_POLICY, AST_POLICY], default=WORD_POLICY)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--publish", action="store_true")
     parser.add_argument("--workspace-id", type=uuid.UUID)
@@ -60,6 +62,7 @@ def main(argv: list[str] | None = None) -> int:
             revision=args.revision,
             repository_key=args.repository_key,
             include=args.include,
+            policy=args.chunking_policy,
         )
         output = (
             args.output
@@ -72,6 +75,7 @@ def main(argv: list[str] | None = None) -> int:
             "tree": manifest.tree,
             "files": len(manifest.files),
             "manifest_sha256": manifest.digest,
+            "chunking_policy": manifest.policy,
             "manifest_path": str(output),
             "excluded_paths": list(manifest.excluded_paths),
             "published": False,

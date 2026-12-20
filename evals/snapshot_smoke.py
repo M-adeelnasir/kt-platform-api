@@ -23,6 +23,7 @@ from sqlalchemy import JSON, MetaData, create_engine
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
+from ai.code_chunking import AST_POLICY, WORD_POLICY
 from ai.rag import retrieve
 from config import get_settings
 from config.settings import Settings
@@ -65,6 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repository-key", default="kt-platform-api")
     parser.add_argument("--revision", default="HEAD")
     parser.add_argument("--include", action="append")
+    parser.add_argument("--chunking-policy", choices=[WORD_POLICY, AST_POLICY], default=WORD_POLICY)
     parser.add_argument(
         "--question", default="What default word-window size and overlap are configured?"
     )
@@ -78,6 +80,7 @@ def main(argv: list[str] | None = None) -> int:
             revision=args.revision,
             repository_key=args.repository_key,
             include=args.include or ["ai/chunking.py"],
+            policy=args.chunking_policy,
         )
         profile = PROFILES["nomic"]
         base_url = get_settings().ollama_base_url
@@ -171,6 +174,7 @@ def main(argv: list[str] | None = None) -> int:
                     "snapshot_commit": manifest.commit,
                     "snapshot_tree": manifest.tree,
                     "manifest_sha256": manifest.digest,
+                    "chunking_policy": manifest.policy,
                     "include": list(manifest.include),
                     "publication": asdict(publication),
                     "question": args.question,

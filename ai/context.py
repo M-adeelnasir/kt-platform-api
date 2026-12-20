@@ -32,9 +32,13 @@ class EvidenceChunk:
     ordinal: int
     text: str
     title: str | None = None
+    parent_key: str | None = None
+    symbol: str | None = None
 
     @property
     def parent_id(self) -> str:
+        if self.parent_key:
+            return f"{self.document_id}:{self.parent_key}"
         return f"{self.document_id}:pair-v1:{self.ordinal // PARENT_SIZE}"
 
 
@@ -104,6 +108,8 @@ def search_texts(
             headers.append(f"Title: {json.dumps(title, ensure_ascii=False)}")
         if section:
             headers.append(f"Section: {json.dumps(section, ensure_ascii=False)}")
+        if chunk.symbol:
+            headers.append(f"Symbol: {json.dumps(_label(chunk.symbol), ensure_ascii=False)}")
         result[chunk.id] = "\n".join([*headers, "", chunk.text]) if headers else chunk.text
     return result
 
@@ -156,6 +162,9 @@ def plan_context(
         identities[chunk.id] = chunk
         positions[key] = chunk.id
     selected: list[EvidenceChunk] = []
+    parents: dict[str, list[EvidenceChunk]] = {}
+    for chunk in identities.values():
+        parents.setdefault(chunk.parent_id, []).append(chunk)
     roles: dict[str, str] = {}
     skipped: dict[str, str] = {}
     size = 0
@@ -179,11 +188,8 @@ def plan_context(
         add(anchor, "matched")
     if expand:
         for anchor in list(selected):
-            start = (anchor.ordinal // PARENT_SIZE) * PARENT_SIZE
-            for ordinal in range(start, start + PARENT_SIZE):
-                sibling_id = positions.get((anchor.document_id, ordinal))
-                if sibling_id is not None:
-                    add(identities[sibling_id], "parent_context")
+            for sibling in sorted(parents[anchor.parent_id], key=lambda c: c.ordinal):
+                add(sibling, "parent_context")
     return ContextPlan(
         selected,
         roles,

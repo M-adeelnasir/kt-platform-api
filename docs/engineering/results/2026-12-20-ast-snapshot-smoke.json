@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-20T10:20:51.922797+00:00",
+  "snapshot_commit": "3ddeb928996fef51aba3f4baaf2a7afd51cf3f6b",
+  "snapshot_tree": "bd17fc06e29c869300c19f44ad59525168ee7278",
+  "manifest_sha256": "569dcb4b109ec6b77aded6761a8d1f7bf9b15d148915a76d208f100e273a9bdf",
+  "chunking_policy": "git-python-ast450-v1",
+  "include": [
+    "ai/chunking.py"
+  ],
+  "publication": {
+    "source_id": "df27b772-c2d8-54e4-a5d8-b7b14a6952fc",
+    "snapshot_id": "f65d6ea4-4acb-57bf-b2bc-d0efe5d2a597",
+    "commit": "3ddeb928996fef51aba3f4baaf2a7afd51cf3f6b",
+    "files": 1,
+    "chunks": 6,
+    "cleanup_pending": false
+  },
+  "question": "What default word-window size and overlap are configured?",
+  "embed_model": "nomic-embed-text:latest",
+  "embed_digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+  "embed_dim": 768,
+  "document_prefix": "search_document: ",
+  "query_prefix": "search_query: ",
+  "embedding_truncate": false,
+  "publication_ms": 2870.040999725461,
+  "retrieval_ms": 51.85799999162555,
+  "source_lookup_ms": 2.4201995693147182,
+  "evidence": [
+    {
+      "chunk_id": "092caa39-34be-557b-a1a2-950ccc78806a",
+      "document_id": "da7ad223-01e9-58cd-bc30-bd1226c53a65",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "3ddeb928996fef51aba3f4baaf2a7afd51cf3f6b",
+        "blob": "1d81d071da34f8d4dda89a5fd87f3cef6cf20c3e",
+        "path": "ai/chunking.py",
+        "content_sha256": "af93491ae5497a8349fa558789a3d81756c24d63aab1782f90c78d66c56605e1",
+        "start_char": 634,
+        "end_char": 1550,
+        "start_line": 28,
+        "end_line": 54,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "chunk_text"
+      },
+      "text": "def chunk_text(\n    text: str,\n    words_per_chunk: int = WORDS_PER_CHUNK,\n    overlap_words: int = OVERLAP_WORDS,\n) -> list[TextChunk]:\n    \"\"\"Split text into overlapping word-windows. Returns [] for empty/whitespace input.\"\"\"\n    words = text.split()\n    if not words:\n        return []\n    if overlap_words >= words_per_chunk:\n        raise ValueError(\"overlap_words must be smaller than words_per_chunk\")\n\n    step = words_per_chunk - overlap_words\n    chunks: list[TextChunk] = []\n    ordinal = 0\n    for start in range(0, len(words), step):\n        window = words[start : start + words_per_chunk]\n        if not window:\n            break\n        chunk_str = \" \".join(window)\n        chunks.append(\n            TextChunk(ordinal=ordinal, text=chunk_str, token_count=estimate_tokens(chunk_str))\n        )\n        ordinal += 1\n        if start + words_per_chunk >= len(words):\n            break\n    return chunks\n",
+      "is_current": true
+    },
+    {
+      "chunk_id": "19885738-62f8-5b72-bcc0-90ffa816ee81",
+      "document_id": "da7ad223-01e9-58cd-bc30-bd1226c53a65",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "3ddeb928996fef51aba3f4baaf2a7afd51cf3f6b",
+        "blob": "1d81d071da34f8d4dda89a5fd87f3cef6cf20c3e",
+        "path": "ai/chunking.py",
+        "content_sha256": "af93491ae5497a8349fa558789a3d81756c24d63aab1782f90c78d66c56605e1",
+        "start_char": 0,
+        "end_char": 445,
+        "start_line": 1,
+        "end_line": 16,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": null
+      },
+      "text": "\"\"\"Text chunking for the RAG pipeline (plan \u00a77: ~500-800 tokens, ~15% overlap).\n\nToken counting is approximated by word count (~1.33 tokens/word for English) to avoid a\ntokenizer dependency on the MVP. Chunks carry their ordinal so retrieval can cite position.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport re\nfrom dataclasses import dataclass\n\nWORDS_PER_CHUNK = 450  # ~600 tokens\nOVERLAP_WORDS = 68  # ~15% overlap\n_TOKENS_PER_WORD = 1.33\n\n\n",
+      "is_current": true
+    },
+    {
+      "chunk_id": "1ea1205b-b081-524f-bc7f-b0b550ab9aa6",
+      "document_id": "da7ad223-01e9-58cd-bc30-bd1226c53a65",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "3ddeb928996fef51aba3f4baaf2a7afd51cf3f6b",
+        "blob": "1d81d071da34f8d4dda89a5fd87f3cef6cf20c3e",
+        "path": "ai/chunking.py",
+        "content_sha256": "af93491ae5497a8349fa558789a3d81756c24d63aab1782f90c78d66c56605e1",
+        "start_char": 1725,
+        "end_char": 2555,
+        "start_line": 68,
+        "end_line": 89,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "chunk_source"
+      },
+      "text": "def chunk_source(text: str) -> list[SourceChunk]:\n    \"\"\"The existing word policy with exact offsets in unmodified decoded UTF-8 source.\"\"\"\n    words = list(re.finditer(r\"\\S+\", text))\n    result = []\n    for ordinal, start in enumerate(range(0, len(words), WORDS_PER_CHUNK - OVERLAP_WORDS)):\n        window = words[start : start + WORDS_PER_CHUNK]\n        lo, hi = window[0].start(), window[-1].end()\n        body = \" \".join(w.group() for w in window)\n        result.append(\n            SourceChunk(\n                ordinal,\n                body,\n                estimate_tokens(body),\n                lo,\n                hi,\n                text.count(\"\\n\", 0, lo) + 1,\n                text.count(\"\\n\", 0, hi - 1) + 1,\n            )\n        )\n        if start + WORDS_PER_CHUNK >= len(words):\n            break\n    return result\n",
+      "is_current": true
+    }
+  ],
+  "storage": "isolated SQLite with JSON-compatible DDL + exact cosine vectors",
+  "live_retrieval_adapter_exercised": true,
+  "answer_generation_run": false,
+  "production_database_or_vectors_written": false,
+  "quality_or_load_benchmark": false,
+  "implementation_sha256": "8e3e79f22c7cabd0072b9a8692f5911a784123d5d2a9a63694f340c43b19a479",
+  "implementation_starting_revision": "3ddeb928996fef51aba3f4baaf2a7afd51cf3f6b",
+  "python": "3.12.10",
+  "platform": "Windows-11-10.0.26300-SP0"
+}

@@ -1,6 +1,6 @@
 # KT engineering roadmap
 
-Updated: 2026-12-19. Starting checkout: `77ed967`.
+Updated: 2026-12-20. Starting checkout: `77ed967`.
 
 Build the ability to independently design, implement, evaluate, debug, and operate evidence-aware
 retrieval and developer tools. KT is our working system. Each milestone must improve an actual
@@ -226,9 +226,20 @@ inventing a universal target or summing unrelated metrics into a single winner s
   running the updated API; test PostgreSQL concurrency and vector-backend readiness.
 - [ ] Complete incremental blob/embedding reuse, stage/history retention, derived-artifact
   invalidation, other-connector freshness, operational load gates, and provenance teach-back.
+- [x] Add an explicit Python AST snapshot policy with original layout, definition/method
+  boundaries, semantic parent membership, source symbols, and legacy-policy compatibility.
+- [x] Validate parser/resource limits, source-span integrity, live parent/citation behavior,
+  and a real Git/model smoke; 263 tests, Ruff, and mypy (115 files) pass.
+- [x] Record controlled legacy/raw-line/AST comparison without changing source labels:
+  AST span coverage@5 drops 0.8833 → 0.4750. Retain the word default; see
+  [ADR 0006](decisions/0006-python-ast-chunking.md).
+- [ ] AST teach-back, independent label review, module/symbol-context and matched-budget
+  experiments, exact generation tokens, and production parser/readiness/load gates.
 
-Next implementation: Python AST-aware children and parent sections that retain the indexed
-commit and exact original source spans. The [provenance lesson](08-versioned-source-provenance.md),
+Next implementation: claim/evidence verification and calibrated supported/contradicted/
+insufficient outcomes. AST promotion stays gated on a separately measured context/selection
+improvement; source provenance alone is not entailment. The [AST lesson](09-python-ast-chunking.md),
+[provenance lesson](08-versioned-source-provenance.md),
 [structured-context lesson](07-structured-context.md),
 [reranking lesson](06-cross-encoder-reranking.md),
 [hybrid-search lesson](05-hybrid-retrieval.md),

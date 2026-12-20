@@ -18,6 +18,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from ai.code_chunking import AST_POLICY, WORD_POLICY, ChunkPolicy
+from ai.rag import retrieve
 from ai.types import LLMResult
 from app.deps import RequestContext, db_session, get_request_context
 from app.main import create_app
@@ -79,9 +81,12 @@ def environment() -> Iterator[Environment]:
     engine.dispose()
 
 
-def manifest(revision: str, files: dict[str, str] | None = None) -> SnapshotManifest:
+def manifest(
+    revision: str, files: dict[str, str] | None = None, *, policy: ChunkPolicy = WORD_POLICY
+) -> SnapshotManifest:
     files = files if files is not None else {"src/a.py": f"scope_{revision} = True\n# café\n"}
     return SnapshotManifest(
+        policy=policy,
         repository_key="test",
         commit=revision * 40,
         tree="d" * 40,
@@ -494,3 +499,113 @@ def test_mutated_reference_metadata_is_rejected(
         client(env).get(f"/knowledge-bases/{env.kb.id}/sources/chunks/{chunk.id}").status_code
         == 409
     )
+
+
+AST_SOURCE = (
+    '# source header\nclass Example:\n    """Class context."""\n    value = 42\n'
+    "    def first(self):\n        return self.value\n"
+    "    def unique_second(self):\n        return self.first()\n"
+    '\ndef unrelated():\n    return "outside parent"\n'
+)
+
+
+def test_ast_publication_parent_context_and_citations_keep_raw_source(
+    environment: Environment,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    env, store = environment, FaultStore()
+    published = publish(env, manifest("1", {"src/code.py": AST_SOURCE}, policy=AST_POLICY), store)
+    monkeypatch.setattr(
+        "ai.rag.get_settings",
+        lambda: Settings(
+            retrieval_mode="lexical",
+            parent_expansion_enabled=True,
+            context_max_bytes=8000,
+        ),
+    )
+    result = retrieve(
+        env.session,
+        workspace=env.workspace,
+        knowledge_base_id=env.kb.id,
+        query="unique_second",
+        top_k=1,
+    )
+    assert {c.source.symbol for c in result if c.source} == {
+        "Example",
+        "Example.first",
+        "Example.unique_second",
+    }
+    assert all(c.source and c.source.chunking_policy == AST_POLICY for c in result)
+    assert len({c.parent_id for c in result}) == 1
+    assert result[0].text.startswith("    def unique_second")
+    assert all("outside parent" not in c.text for c in result)
+    llm = Mock()
+    llm.generate.return_value = LLMResult(
+        text='{"answer":"The class sets value to 42","citations":[2],"abstained":false}',
+        model="stub",
+    )
+    monkeypatch.setattr("ai.rag.get_llm", lambda: llm)
+    response = client(env).post(
+        f"/knowledge-bases/{env.kb.id}/ask", json={"question": "unique_second"}
+    )
+    assert response.status_code == 200
+    citation = response.json()["citations"][0]
+    assert citation["source"]["symbol"] == "Example"
+    assert citation["source"]["commit"] == published.commit
+    raw = client(env).get(citation["url"]).json()["text"]
+    assert raw.startswith("class Example:") and "    value = 42\n" in raw
+
+
+def test_ast_parent_capacity_fails_before_generation(
+    environment: Environment,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    env, store = environment, FaultStore()
+    publish(env, manifest("1", {"src/code.py": AST_SOURCE}, policy=AST_POLICY), store)
+    monkeypatch.setattr(
+        "ai.rag.get_settings",
+        lambda: Settings(
+            retrieval_mode="lexical",
+            parent_expansion_enabled=True,
+            context_max_parent_children=2,
+        ),
+    )
+    unavailable = Mock(side_effect=AssertionError("oversized parent must not reach generation"))
+    monkeypatch.setattr("ai.rag.get_llm", unavailable)
+    response = client(env).post(
+        f"/knowledge-bases/{env.kb.id}/ask", json={"question": "unique_second"}
+    )
+    assert response.status_code == 503
+    unavailable.assert_not_called()
+
+
+def test_ast_syntax_rejection_and_policy_pin_prevent_partial_or_mixed_sources(
+    environment: Environment,
+) -> None:
+    env, store = environment, FaultStore()
+    with pytest.raises(SnapshotError, match="selected chunking policy"):
+        publish(env, manifest("1", {"src/broken.py": "def broken(:\n"}, policy=AST_POLICY), store)
+    repo = SnapshotRepository(env.session, env.workspace.id)
+    assert repo.find(env.source.id, "1" * 40) is None
+    publish(env, manifest("1"), store)
+    with pytest.raises(SnapshotError, match="versioned source"):
+        publish(env, manifest("2", {"src/code.py": AST_SOURCE}, policy=AST_POLICY), store)
+
+
+def test_pre_ast_sources_without_policy_key_remain_word_versioned(environment: Environment) -> None:
+    env, store = environment, FaultStore()
+    published = publish(env, manifest("1"), store)
+    env.source.config_json = {
+        k: v for k, v in env.source.config_json.items() if k != "chunking_policy"
+    }
+    env.session.commit()
+    chunk = SnapshotRepository(env.session, env.workspace.id).chunks(published.snapshot_id)[0]
+    source = verified_sources(
+        env.session,
+        workspace_id=env.workspace.id,
+        knowledge_base_id=env.kb.id,
+        chunk_ids=[chunk.id],
+    )[chunk.id]
+    assert source.reference.chunking_policy == WORD_POLICY and source.reference.symbol is None
+    with pytest.raises(SnapshotError, match="versioned source"):
+        publish(env, manifest("2", {"src/code.py": AST_SOURCE}, policy=AST_POLICY), store)

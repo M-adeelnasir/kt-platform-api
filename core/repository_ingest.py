@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
-from ai.chunking import chunk_source
+from ai.code_chunking import WORD_POLICY, CodeChunkingError, source_chunks
 from ai.embedder import Embedder
 from core.repository_snapshot import SnapshotError, SnapshotManifest, text_hash
 from data.models import Chunk, Document, RepositorySnapshot, Workspace
@@ -57,7 +57,11 @@ def _expected_rows(
                 content_sha256=file.sha256,
             )
         )
-        for piece in chunk_source(file.text):
+        try:
+            pieces = source_chunks(file.text, file.path, manifest.policy)
+        except CodeChunkingError as exc:
+            raise SnapshotError(f"{file.path}: selected chunking policy rejected source") from exc
+        for piece in pieces:
             if len(piece.text.encode("utf-8")) > 16384 or len(chunks) >= 4096:
                 raise SnapshotError("snapshot child-size/count budget exceeded")
             chunks.append(
@@ -144,10 +148,14 @@ def publish_snapshot(
         if source is None:
             raise SnapshotError("repository source not found in workspace/KB")
         config = source.config_json or {}
+        previous_policy = config.get(
+            "chunking_policy", WORD_POLICY if "embedding_profile" in config else manifest.policy
+        )
         if (
             config.get("repository_key", manifest.repository_key) != manifest.repository_key
             or config.get("embedding_profile", embedding_profile) != embedding_profile
             or config.get("embedding_dimensions", embedder.dim) != embedder.dim
+            or previous_policy != manifest.policy
         ):
             raise SnapshotError(
                 "source identity/embedding profile differs; use a versioned source/index"
@@ -157,6 +165,7 @@ def publish_snapshot(
             "repository_key": manifest.repository_key,
             "embedding_profile": embedding_profile,
             "embedding_dimensions": embedder.dim,
+            "chunking_policy": manifest.policy,
         }
         snapshot = repo.find(source_id, manifest.commit)
         if snapshot is None:
