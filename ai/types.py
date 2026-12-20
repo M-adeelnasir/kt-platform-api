@@ -65,9 +65,42 @@ class Citation(BaseModel):
     source: SourceReference | None = None
 
 
+VerificationStatus = Literal["supported", "contradicted", "insufficient"]
+
+
+class EvidenceCheck(BaseModel):
+    chunk_id: str
+    status: VerificationStatus
+    reason: str
+    # Model scores are diagnostics, not calibrated probabilities of factual truth.
+    entailment: float | None = None
+    contradiction: float | None = None
+    neutral: float | None = None
+
+
+class ClaimCheck(BaseModel):
+    claim_index: int
+    status: VerificationStatus
+    evidence: list[EvidenceCheck] = Field(default_factory=list)
+
+
+class AnswerVerification(BaseModel):
+    method: str = "nli-prose-v1"
+    status: VerificationStatus
+    reason: str
+    checks: list[ClaimCheck] = Field(default_factory=list)
+
+
+class SupportedClaim(BaseModel):
+    text: str
+    citation_ids: list[str]
+
+
 class GroundedAnswer(BaseModel):
     """The oracle's contract object (plan §7). Always returned by the grounded-answer path."""
 
     answer: str
     citations: list[Citation] = Field(default_factory=list)
     abstained: bool = False
+    claims: list[SupportedClaim] = Field(default_factory=list)
+    verification: AnswerVerification | None = None

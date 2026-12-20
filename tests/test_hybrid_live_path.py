@@ -20,6 +20,7 @@ from sqlalchemy.pool import StaticPool
 
 from ai.chunking import chunk_text
 from ai.context import EvidenceChunk, render_context
+from ai.nli import NliScores, VerificationError
 from ai.rag import retrieve
 from ai.reranker import RerankingError
 from ai.types import LLMResult
@@ -519,3 +520,49 @@ def test_empty_budget_abstains_without_slicing_source_or_calling_llm(
     assert response.json()["abstained"]
     assert response.json()["citations"] == []
     unavailable.assert_not_called()
+
+
+@pytest.mark.parametrize("outcome", ["supported", "contradicted", "unavailable"])
+def test_claim_verifier_api_scope_and_explicit_failure(
+    corpus: Corpus, monkeypatch: pytest.MonkeyPatch, outcome: str
+) -> None:
+    import json
+
+    monkeypatch.setattr(
+        "ai.rag.get_settings",
+        lambda: Settings(retrieval_mode="lexical", verification_enabled=True),
+    )
+    provider = Mock()
+    if outcome == "unavailable":
+        provider.score.side_effect = VerificationError("provider deadline")
+    else:
+        provider.score.side_effect = lambda pairs: [
+            NliScores(0.01, 0.98, 0.01) if outcome == "supported" else NliScores(0.98, 0.01, 0.01)
+            for p in pairs
+        ]
+    monkeypatch.setattr("ai.rag.get_nli", lambda: provider)
+    llm = Mock()
+    llm.generate.return_value = LLMResult(
+        text=json.dumps(
+            {
+                "claims": [
+                    {"text": "The seeded workspace is resolved.", "citations": [1], "kind": "prose"}
+                ],
+                "abstained": False,
+            }
+        ),
+        model="stub",
+    )
+    monkeypatch.setattr("ai.rag.get_llm", lambda: llm)
+    response = client_for(corpus).post(
+        f"/knowledge-bases/{corpus.kb.id}/ask",
+        json={"question": "get_request_context"},
+    )
+    assert response.status_code == (503 if outcome == "unavailable" else 200)
+    pairs = provider.score.call_args.args[0]
+    assert all("PRIVATE" not in p.premise for p in pairs)
+    if outcome != "unavailable":
+        assert response.json()["verification"]["status"] == outcome
+        assert response.json()["abstained"] == (outcome == "contradicted")
+        if outcome == "contradicted":
+            assert response.json()["claims"] == response.json()["citations"] == []

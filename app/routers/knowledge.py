@@ -10,6 +10,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
+from ai.nli import VerificationError
 from ai.rag import answer_question
 from ai.reranker import RerankingError
 from ai.retrieval import RetrievalCapacityError
@@ -124,7 +125,7 @@ def ask(
         return answer_question(
             session, workspace=ctx.workspace, knowledge_base_id=kb_id, question=body.question
         )
-    except (RetrievalCapacityError, RerankingError, ProvenanceError) as exc:
+    except (RetrievalCapacityError, RerankingError, ProvenanceError, VerificationError) as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Knowledge search is temporarily unavailable.",

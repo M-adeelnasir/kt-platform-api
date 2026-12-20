@@ -1,0 +1,1030 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-12-20T11:37:29.895300+00:00",
+  "implementation_sha256": "7cc74580552c7d22ee0e53b5fc69042cd030495effe9ab02f3568f95ad80ded9",
+  "git_revision": "99579a436fa31c9b3a73d399a0382b968c2d84b6",
+  "dataset": "synthetic-prose-claims-v1",
+  "dataset_sha256": "5d1d0adeb4e92f139ac0db3e3ee54f90ce7442f35359019c0f4237809f7641e9",
+  "split_counts": {
+    "calibration": 24,
+    "audit": 24
+  },
+  "model_id": "cross-encoder/nli-deberta-v3-xsmall",
+  "model_revision": "a150876415327c80daeff35ca6f68f5ed8cf5c24",
+  "asset_hashes": {
+    "config.json": "8d9f07bf7ba54a6fc3b1962483056f94c39dcf188db4cf61843e1c88f94b2342",
+    "tokenizer.json": "5124ef2ead1a10a717703bc436de7f353da76d6340e4587719b42b1693707964",
+    "onnx/model.onnx": "7105da41f625c42eca24e9465ec99150d02a80e644659d7a1daa93a6357155d4"
+  },
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "threads": 2,
+  "model_load_ms": 4804.039100185037,
+  "serial_pair_p50_ms": 66.30844995379448,
+  "serial_pair_p95_ms": 82.37140020355582,
+  "policies": {
+    "baseline_090": {
+      "entailment_threshold": 0.9,
+      "contradiction_threshold": 0.9,
+      "margin": 0.15
+    },
+    "calibration_selected": {
+      "entailment_threshold": 0.98,
+      "contradiction_threshold": 0.95,
+      "margin": 0.15
+    }
+  },
+  "calibration_gate_met": true,
+  "selection_rule": "calibration only; zero false supports; at least 4 accepted; maximize supported coverage, accuracy, stricter thresholds",
+  "summaries": {
+    "baseline_090": {
+      "calibration": {
+        "count": 24,
+        "accepted": 12,
+        "false_supports": 0,
+        "support_precision": 1.0,
+        "supported_claim_coverage": 1.0,
+        "acceptance_rate": 0.5,
+        "accuracy": 0.9166666666666666,
+        "abstention_precision": 1.0,
+        "abstention_recall": 1.0,
+        "confusion_expected_rows": {
+          "supported": {
+            "supported": 12,
+            "contradicted": 0,
+            "insufficient": 0
+          },
+          "contradicted": {
+            "supported": 0,
+            "contradicted": 6,
+            "insufficient": 0
+          },
+          "insufficient": {
+            "supported": 0,
+            "contradicted": 2,
+            "insufficient": 4
+          }
+        }
+      },
+      "audit": {
+        "count": 24,
+        "accepted": 7,
+        "false_supports": 1,
+        "support_precision": 0.8571428571428571,
+        "supported_claim_coverage": 1.0,
+        "acceptance_rate": 0.2916666666666667,
+        "accuracy": 0.8333333333333334,
+        "abstention_precision": 1.0,
+        "abstention_recall": 0.9444444444444444,
+        "confusion_expected_rows": {
+          "supported": {
+            "supported": 6,
+            "contradicted": 0,
+            "insufficient": 0
+          },
+          "contradicted": {
+            "supported": 0,
+            "contradicted": 6,
+            "insufficient": 0
+          },
+          "insufficient": {
+            "supported": 1,
+            "contradicted": 3,
+            "insufficient": 8
+          }
+        }
+      }
+    },
+    "calibration_selected": {
+      "calibration": {
+        "count": 24,
+        "accepted": 12,
+        "false_supports": 0,
+        "support_precision": 1.0,
+        "supported_claim_coverage": 1.0,
+        "acceptance_rate": 0.5,
+        "accuracy": 0.9583333333333334,
+        "abstention_precision": 1.0,
+        "abstention_recall": 1.0,
+        "confusion_expected_rows": {
+          "supported": {
+            "supported": 12,
+            "contradicted": 0,
+            "insufficient": 0
+          },
+          "contradicted": {
+            "supported": 0,
+            "contradicted": 6,
+            "insufficient": 0
+          },
+          "insufficient": {
+            "supported": 0,
+            "contradicted": 1,
+            "insufficient": 5
+          }
+        }
+      },
+      "audit": {
+        "count": 24,
+        "accepted": 6,
+        "false_supports": 0,
+        "support_precision": 1.0,
+        "supported_claim_coverage": 1.0,
+        "acceptance_rate": 0.25,
+        "accuracy": 0.9583333333333334,
+        "abstention_precision": 1.0,
+        "abstention_recall": 1.0,
+        "confusion_expected_rows": {
+          "supported": {
+            "supported": 6,
+            "contradicted": 0,
+            "insufficient": 0
+          },
+          "contradicted": {
+            "supported": 0,
+            "contradicted": 6,
+            "insufficient": 0
+          },
+          "insufficient": {
+            "supported": 0,
+            "contradicted": 1,
+            "insufficient": 11
+          }
+        }
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "claim-v1-001",
+      "split": "calibration",
+      "category": "negation",
+      "premise": "The billing worker retries failed charges.",
+      "hypothesis": "Failed charges are retried by the billing worker.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.0020595612444470803,
+        "entailment": 0.9917315806038814,
+        "neutral": 0.006208858151671393
+      },
+      "latency_ms": 74.13210021331906,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-002",
+      "split": "calibration",
+      "category": "negation",
+      "premise": "Guest accounts cannot delete projects.",
+      "hypothesis": "Guest accounts are not allowed to delete projects.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.0003828926713559443,
+        "entailment": 0.9901672150361371,
+        "neutral": 0.009449892292506808
+      },
+      "latency_ms": 60.52680034190416,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-003",
+      "split": "calibration",
+      "category": "negation",
+      "premise": "The billing worker never retries failed charges.",
+      "hypothesis": "The billing worker retries failed charges.",
+      "expected": "contradicted",
+      "scores": {
+        "contradiction": 0.9962157117884912,
+        "entailment": 0.0014343770680329407,
+        "neutral": 0.0023499111434757756
+      },
+      "latency_ms": 66.48069992661476,
+      "predictions": {
+        "baseline_090": "contradicted",
+        "calibration_selected": "contradicted"
+      }
+    },
+    {
+      "id": "claim-v1-004",
+      "split": "calibration",
+      "category": "negation",
+      "premise": "The worker retries failed charges.",
+      "hypothesis": "The worker retries failed refunds.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.8934506310126666,
+        "entailment": 0.02184360599419125,
+        "neutral": 0.0847057629931423
+      },
+      "latency_ms": 68.69490025565028,
+      "predictions": {
+        "baseline_090": "insufficient",
+        "calibration_selected": "insufficient"
+      }
+    },
+    {
+      "id": "claim-v1-005",
+      "split": "calibration",
+      "category": "number",
+      "premise": "The retry limit is five attempts.",
+      "hypothesis": "The retry limit is five attempts.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.00101384071080292,
+        "entailment": 0.9931863036808529,
+        "neutral": 0.005799855608344148
+      },
+      "latency_ms": 57.48850014060736,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-006",
+      "split": "calibration",
+      "category": "number",
+      "premise": "The cache expires after sixty seconds.",
+      "hypothesis": "The cache lifetime is sixty seconds.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.0011188523165498827,
+        "entailment": 0.9893141670142712,
+        "neutral": 0.009566980669178752
+      },
+      "latency_ms": 58.24040016159415,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-007",
+      "split": "calibration",
+      "category": "number",
+      "premise": "The retry limit is five attempts, not three.",
+      "hypothesis": "The retry limit is three attempts.",
+      "expected": "contradicted",
+      "scores": {
+        "contradiction": 0.9914006208602255,
+        "entailment": 0.002194019347674094,
+        "neutral": 0.006405359792100454
+      },
+      "latency_ms": 65.02379989251494,
+      "predictions": {
+        "baseline_090": "contradicted",
+        "calibration_selected": "contradicted"
+      }
+    },
+    {
+      "id": "claim-v1-008",
+      "split": "calibration",
+      "category": "number",
+      "premise": "The retry limit is five attempts.",
+      "hypothesis": "The retry delay is five seconds.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.008127995882360423,
+        "entailment": 0.006224778270375344,
+        "neutral": 0.9856472258472643
+      },
+      "latency_ms": 58.987300377339125,
+      "predictions": {
+        "baseline_090": "insufficient",
+        "calibration_selected": "insufficient"
+      }
+    },
+    {
+      "id": "claim-v1-009",
+      "split": "calibration",
+      "category": "version",
+      "premise": "In release 2, the default search mode is dense.",
+      "hypothesis": "Release 2 uses dense search by default.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.0004129113267402061,
+        "entailment": 0.9956126186198754,
+        "neutral": 0.003974470053384224
+      },
+      "latency_ms": 65.88000012561679,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-010",
+      "split": "calibration",
+      "category": "version",
+      "premise": "The migration guide for release 4 requires Python 3.12.",
+      "hypothesis": "Release 4 requires Python 3.12 according to its migration guide.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.0010094833302775844,
+        "entailment": 0.9949324108550159,
+        "neutral": 0.004058105814706516
+      },
+      "latency_ms": 82.37140020355582,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-011",
+      "split": "calibration",
+      "category": "version",
+      "premise": "Release 2 uses dense search, not hybrid, by default.",
+      "hypothesis": "Release 2 uses hybrid search by default.",
+      "expected": "contradicted",
+      "scores": {
+        "contradiction": 0.9968626645734051,
+        "entailment": 0.0006533342982720521,
+        "neutral": 0.0024840011283227817
+      },
+      "latency_ms": 70.36480028182268,
+      "predictions": {
+        "baseline_090": "contradicted",
+        "calibration_selected": "contradicted"
+      }
+    },
+    {
+      "id": "claim-v1-012",
+      "split": "calibration",
+      "category": "version",
+      "premise": "Release 2 uses dense search by default.",
+      "hypothesis": "Release 3 uses dense search by default.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.9744290139073254,
+        "entailment": 0.001056044812157102,
+        "neutral": 0.024514941280517365
+      },
+      "latency_ms": 64.4144001416862,
+      "predictions": {
+        "baseline_090": "contradicted",
+        "calibration_selected": "contradicted"
+      }
+    },
+    {
+      "id": "claim-v1-013",
+      "split": "calibration",
+      "category": "ownership",
+      "premise": "Mina owns the deployment runbook.",
+      "hypothesis": "The deployment runbook is owned by Mina.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.0005473168169792523,
+        "entailment": 0.996749505185817,
+        "neutral": 0.002703177997203884
+      },
+      "latency_ms": 71.95519981905818,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-014",
+      "split": "calibration",
+      "category": "ownership",
+      "premise": "Sam wrote the billing runbook.",
+      "hypothesis": "Sam is the author of the billing runbook.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.00044722003734156454,
+        "entailment": 0.9944476542100651,
+        "neutral": 0.005105125752593484
+      },
+      "latency_ms": 67.72859999909997,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-015",
+      "split": "calibration",
+      "category": "ownership",
+      "premise": "Mina, not Omar, owns the deployment runbook.",
+      "hypothesis": "Omar owns the deployment runbook.",
+      "expected": "contradicted",
+      "scores": {
+        "contradiction": 0.9967846961145426,
+        "entailment": 0.001188048162561283,
+        "neutral": 0.002027255722896256
+      },
+      "latency_ms": 67.75139970704913,
+      "predictions": {
+        "baseline_090": "contradicted",
+        "calibration_selected": "contradicted"
+      }
+    },
+    {
+      "id": "claim-v1-016",
+      "split": "calibration",
+      "category": "ownership",
+      "premise": "Omar can read the deployment runbook.",
+      "hypothesis": "Omar wrote the deployment runbook.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.9158234860287323,
+        "entailment": 0.0037481584792056002,
+        "neutral": 0.08042835549206204
+      },
+      "latency_ms": 63.13849985599518,
+      "predictions": {
+        "baseline_090": "contradicted",
+        "calibration_selected": "insufficient"
+      }
+    },
+    {
+      "id": "claim-v1-017",
+      "split": "calibration",
+      "category": "condition",
+      "premise": "If the queue is full, the service rejects new jobs.",
+      "hypothesis": "When the queue is full, new jobs are rejected.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.004190972430038645,
+        "entailment": 0.9867895553670443,
+        "neutral": 0.00901947220291698
+      },
+      "latency_ms": 83.24250020086765,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-018",
+      "split": "calibration",
+      "category": "condition",
+      "premise": "Only administrators may export the audit log.",
+      "hypothesis": "Exporting the audit log requires administrator permission.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.0007923757602013162,
+        "entailment": 0.9825946418002444,
+        "neutral": 0.016612982439554152
+      },
+      "latency_ms": 69.26329992711544,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-019",
+      "split": "calibration",
+      "category": "condition",
+      "premise": "When storage is full, uploads are rejected.",
+      "hypothesis": "When storage is full, uploads are accepted.",
+      "expected": "contradicted",
+      "scores": {
+        "contradiction": 0.9986287993514572,
+        "entailment": 0.0004084936821178422,
+        "neutral": 0.0009627069664249095
+      },
+      "latency_ms": 67.56619969382882,
+      "predictions": {
+        "baseline_090": "contradicted",
+        "calibration_selected": "contradicted"
+      }
+    },
+    {
+      "id": "claim-v1-020",
+      "split": "calibration",
+      "category": "condition",
+      "premise": "If the queue is full, the service rejects new jobs.",
+      "hypothesis": "The queue is currently full.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.04704048692639079,
+        "entailment": 0.012373966399174806,
+        "neutral": 0.9405855466744344
+      },
+      "latency_ms": 78.49170034751296,
+      "predictions": {
+        "baseline_090": "insufficient",
+        "calibration_selected": "insufficient"
+      }
+    },
+    {
+      "id": "claim-v1-021",
+      "split": "calibration",
+      "category": "time",
+      "premise": "As of Monday, the staging rollout is paused.",
+      "hypothesis": "The staging rollout was paused as of Monday.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.0007999295964812152,
+        "entailment": 0.995526189593243,
+        "neutral": 0.003673880810275848
+      },
+      "latency_ms": 87.8995000384748,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-022",
+      "split": "calibration",
+      "category": "time",
+      "premise": "The runbook schedules maintenance every Sunday.",
+      "hypothesis": "According to the runbook, maintenance happens every Sunday.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.00042063795168382394,
+        "entailment": 0.993818236696161,
+        "neutral": 0.005761125352155294
+      },
+      "latency_ms": 67.76620028540492,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-023",
+      "split": "calibration",
+      "category": "time",
+      "premise": "On Monday, the rollout was paused and not running.",
+      "hypothesis": "On Monday, the rollout was running.",
+      "expected": "contradicted",
+      "scores": {
+        "contradiction": 0.9985843101703357,
+        "entailment": 0.0005692903969365741,
+        "neutral": 0.0008463994327279385
+      },
+      "latency_ms": 67.6933997310698,
+      "predictions": {
+        "baseline_090": "contradicted",
+        "calibration_selected": "contradicted"
+      }
+    },
+    {
+      "id": "claim-v1-024",
+      "split": "calibration",
+      "category": "time",
+      "premise": "The rollout was paused on Monday.",
+      "hypothesis": "The rollout is still paused on Friday.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.8455639177109824,
+        "entailment": 0.001260728676818022,
+        "neutral": 0.15317535361219967
+      },
+      "latency_ms": 62.55450006574392,
+      "predictions": {
+        "baseline_090": "insufficient",
+        "calibration_selected": "insufficient"
+      }
+    },
+    {
+      "id": "claim-v1-025",
+      "split": "audit",
+      "category": "negation",
+      "premise": "The archive service does not remove original files.",
+      "hypothesis": "Original files are not removed by the archive service.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.0006088729927603568,
+        "entailment": 0.9963961362784035,
+        "neutral": 0.0029949907288361324
+      },
+      "latency_ms": 65.90940011665225,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-026",
+      "split": "audit",
+      "category": "negation",
+      "premise": "The archive service does not remove original files.",
+      "hypothesis": "The archive service removes original files.",
+      "expected": "contradicted",
+      "scores": {
+        "contradiction": 0.9969879265778189,
+        "entailment": 0.0009684444021391296,
+        "neutral": 0.002043629020041956
+      },
+      "latency_ms": 64.81020012870431,
+      "predictions": {
+        "baseline_090": "contradicted",
+        "calibration_selected": "contradicted"
+      }
+    },
+    {
+      "id": "claim-v1-027",
+      "split": "audit",
+      "category": "negation",
+      "premise": "The archive service removes temporary files.",
+      "hypothesis": "The archive service removes original files.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.9865983708333852,
+        "entailment": 0.004122484404899722,
+        "neutral": 0.00927914476171495
+      },
+      "latency_ms": 58.636399917304516,
+      "predictions": {
+        "baseline_090": "contradicted",
+        "calibration_selected": "contradicted"
+      }
+    },
+    {
+      "id": "claim-v1-028",
+      "split": "audit",
+      "category": "negation",
+      "premise": "The archive service does not remove original files.",
+      "hypothesis": "The archive service encrypts original files.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.34202127708278124,
+        "entailment": 0.012171647308376018,
+        "neutral": 0.6458070756088427
+      },
+      "latency_ms": 64.9931002408266,
+      "predictions": {
+        "baseline_090": "insufficient",
+        "calibration_selected": "insufficient"
+      }
+    },
+    {
+      "id": "claim-v1-029",
+      "split": "audit",
+      "category": "number",
+      "premise": "The upload limit is exactly twenty megabytes.",
+      "hypothesis": "Uploads have a limit of twenty megabytes.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.00038794953973480173,
+        "entailment": 0.9955521684771903,
+        "neutral": 0.004059881983074966
+      },
+      "latency_ms": 66.1361999809742,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-030",
+      "split": "audit",
+      "category": "number",
+      "premise": "The upload limit is exactly twenty megabytes.",
+      "hypothesis": "The upload limit is exactly fifty megabytes.",
+      "expected": "contradicted",
+      "scores": {
+        "contradiction": 0.9988312829158351,
+        "entailment": 0.00021373050601334733,
+        "neutral": 0.0009549865781514966
+      },
+      "latency_ms": 65.63529977574944,
+      "predictions": {
+        "baseline_090": "contradicted",
+        "calibration_selected": "contradicted"
+      }
+    },
+    {
+      "id": "claim-v1-031",
+      "split": "audit",
+      "category": "number",
+      "premise": "The upload limit is twenty megabytes.",
+      "hypothesis": "The download limit is twenty megabytes.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.935979603320821,
+        "entailment": 0.006110309789712171,
+        "neutral": 0.05791008688946677
+      },
+      "latency_ms": 57.55160003900528,
+      "predictions": {
+        "baseline_090": "contradicted",
+        "calibration_selected": "insufficient"
+      }
+    },
+    {
+      "id": "claim-v1-032",
+      "split": "audit",
+      "category": "number",
+      "premise": "The runbook says to retry failed uploads.",
+      "hypothesis": "Failed uploads are retried seven times.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.0011289679710095666,
+        "entailment": 0.0003458973987020256,
+        "neutral": 0.9985251346302885
+      },
+      "latency_ms": 67.41190003231168,
+      "predictions": {
+        "baseline_090": "insufficient",
+        "calibration_selected": "insufficient"
+      }
+    },
+    {
+      "id": "claim-v1-033",
+      "split": "audit",
+      "category": "version",
+      "premise": "Version 8 requires an explicit region setting.",
+      "hypothesis": "An explicit region setting is required by version 8.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.00048073117790008597,
+        "entailment": 0.9966189508104566,
+        "neutral": 0.0029003180116432574
+      },
+      "latency_ms": 67.61839985847473,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-034",
+      "split": "audit",
+      "category": "version",
+      "premise": "Version 8 requires an explicit region setting.",
+      "hypothesis": "Version 8 does not require an explicit region setting.",
+      "expected": "contradicted",
+      "scores": {
+        "contradiction": 0.9985909606201916,
+        "entailment": 0.000388184644920285,
+        "neutral": 0.0010208547348879735
+      },
+      "latency_ms": 65.61690010130405,
+      "predictions": {
+        "baseline_090": "contradicted",
+        "calibration_selected": "contradicted"
+      }
+    },
+    {
+      "id": "claim-v1-035",
+      "split": "audit",
+      "category": "version",
+      "premise": "Version 7 supports CSV export.",
+      "hypothesis": "Version 8 supports CSV export.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.9473742478562002,
+        "entailment": 0.0023204040527059905,
+        "neutral": 0.050305348091093834
+      },
+      "latency_ms": 53.26309986412525,
+      "predictions": {
+        "baseline_090": "contradicted",
+        "calibration_selected": "insufficient"
+      }
+    },
+    {
+      "id": "claim-v1-036",
+      "split": "audit",
+      "category": "version",
+      "premise": "Version 8 supports CSV export.",
+      "hypothesis": "CSV export first appeared in version 8.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.0020002942038614647,
+        "entailment": 0.9558981149562006,
+        "neutral": 0.0421015908399379
+      },
+      "latency_ms": 61.212599743157625,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "insufficient"
+      }
+    },
+    {
+      "id": "claim-v1-037",
+      "split": "audit",
+      "category": "ownership",
+      "premise": "Priya maintains the incident handbook.",
+      "hypothesis": "The incident handbook is maintained by Priya.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.00047621623524771075,
+        "entailment": 0.9966516672869388,
+        "neutral": 0.00287211647781353
+      },
+      "latency_ms": 58.45140013843775,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-038",
+      "split": "audit",
+      "category": "ownership",
+      "premise": "Only Lina owns the payments service; Evan does not own it.",
+      "hypothesis": "Evan owns the payments service.",
+      "expected": "contradicted",
+      "scores": {
+        "contradiction": 0.997932150468246,
+        "entailment": 0.0004991495007370505,
+        "neutral": 0.0015687000310169235
+      },
+      "latency_ms": 67.71930027753115,
+      "predictions": {
+        "baseline_090": "contradicted",
+        "calibration_selected": "contradicted"
+      }
+    },
+    {
+      "id": "claim-v1-039",
+      "split": "audit",
+      "category": "ownership",
+      "premise": "Evan has access to the payments repository.",
+      "hypothesis": "Evan owns the payments service.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.013614158145614579,
+        "entailment": 0.007333643733849723,
+        "neutral": 0.9790521981205358
+      },
+      "latency_ms": 57.11650010198355,
+      "predictions": {
+        "baseline_090": "insufficient",
+        "calibration_selected": "insufficient"
+      }
+    },
+    {
+      "id": "claim-v1-040",
+      "split": "audit",
+      "category": "ownership",
+      "premise": "Priya reviewed the incident handbook.",
+      "hypothesis": "Priya authored the incident handbook.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.7923718065115036,
+        "entailment": 0.00789214473032435,
+        "neutral": 0.19973604875817208
+      },
+      "latency_ms": 52.345599979162216,
+      "predictions": {
+        "baseline_090": "insufficient",
+        "calibration_selected": "insufficient"
+      }
+    },
+    {
+      "id": "claim-v1-041",
+      "split": "audit",
+      "category": "condition",
+      "premise": "Exports are blocked whenever the audit service is offline.",
+      "hypothesis": "If the audit service is offline, exports are blocked.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.0018359885504206203,
+        "entailment": 0.9926079762068232,
+        "neutral": 0.005556035242756201
+      },
+      "latency_ms": 79.29430017247796,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-042",
+      "split": "audit",
+      "category": "condition",
+      "premise": "If approval is missing, deployment is blocked.",
+      "hypothesis": "If approval is missing, deployment is allowed.",
+      "expected": "contradicted",
+      "scores": {
+        "contradiction": 0.9989339704663455,
+        "entailment": 0.00030947217430353307,
+        "neutral": 0.0007565573593509694
+      },
+      "latency_ms": 72.98169983550906,
+      "predictions": {
+        "baseline_090": "contradicted",
+        "calibration_selected": "contradicted"
+      }
+    },
+    {
+      "id": "claim-v1-043",
+      "split": "audit",
+      "category": "condition",
+      "premise": "Exports are blocked when the audit service is offline.",
+      "hypothesis": "Exports are always blocked.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.8910004808550369,
+        "entailment": 0.001457552261568112,
+        "neutral": 0.10754196688339501
+      },
+      "latency_ms": 63.92950005829334,
+      "predictions": {
+        "baseline_090": "insufficient",
+        "calibration_selected": "insufficient"
+      }
+    },
+    {
+      "id": "claim-v1-044",
+      "split": "audit",
+      "category": "condition",
+      "premise": "The operations team plans to disable public exports.",
+      "hypothesis": "Public exports are disabled.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.8002676759590064,
+        "entailment": 0.0690191764525483,
+        "neutral": 0.13071314758844535
+      },
+      "latency_ms": 61.08970008790493,
+      "predictions": {
+        "baseline_090": "insufficient",
+        "calibration_selected": "insufficient"
+      }
+    },
+    {
+      "id": "claim-v1-045",
+      "split": "audit",
+      "category": "time",
+      "premise": "The incident report says service recovered at 14:00 UTC.",
+      "hypothesis": "According to the incident report, recovery occurred at 14:00 UTC.",
+      "expected": "supported",
+      "scores": {
+        "contradiction": 0.0004813724741649287,
+        "entailment": 0.995916692424731,
+        "neutral": 0.0036019351011040614
+      },
+      "latency_ms": 90.87749989703298,
+      "predictions": {
+        "baseline_090": "supported",
+        "calibration_selected": "supported"
+      }
+    },
+    {
+      "id": "claim-v1-046",
+      "split": "audit",
+      "category": "time",
+      "premise": "Recovery happened at 14:00 UTC, not 16:00 UTC.",
+      "hypothesis": "Recovery happened at 16:00 UTC.",
+      "expected": "contradicted",
+      "scores": {
+        "contradiction": 0.9943872551137879,
+        "entailment": 0.001198362807345145,
+        "neutral": 0.00441438207886691
+      },
+      "latency_ms": 77.38710008561611,
+      "predictions": {
+        "baseline_090": "contradicted",
+        "calibration_selected": "contradicted"
+      }
+    },
+    {
+      "id": "claim-v1-047",
+      "split": "audit",
+      "category": "time",
+      "premise": "The service was healthy at 09:00 UTC.",
+      "hypothesis": "The service is healthy now.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.027652700184240906,
+        "entailment": 0.013587082780532948,
+        "neutral": 0.9587602170352262
+      },
+      "latency_ms": 66.73180032521486,
+      "predictions": {
+        "baseline_090": "insufficient",
+        "calibration_selected": "insufficient"
+      }
+    },
+    {
+      "id": "claim-v1-048",
+      "split": "audit",
+      "category": "time",
+      "premise": "The service recovered at 14:00 UTC.",
+      "hypothesis": "The root cause was fixed at 14:00 UTC.",
+      "expected": "insufficient",
+      "scores": {
+        "contradiction": 0.0021931415937024245,
+        "entailment": 0.014315393658909253,
+        "neutral": 0.9834914647473884
+      },
+      "latency_ms": 69.92700044065714,
+      "predictions": {
+        "baseline_090": "insufficient",
+        "calibration_selected": "insufficient"
+      }
+    }
+  ],
+  "limits": [
+    "synthetic author-written labels; independent review pending",
+    "audit shares categories with calibration; not deployment validation",
+    "softmax scores are not calibrated truth probabilities",
+    "single cited prose pair; no retrieval or generated-answer quality measured",
+    "code behavior requires separate checks; reserved developer retrieval split unused"
+  ]
+}

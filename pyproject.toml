@@ -39,6 +39,11 @@ dev = [
 ]
 
 [project.optional-dependencies]
+verification = [
+    "numpy>=1.26,<3",
+    "onnxruntime>=1.20,<2",
+    "tokenizers>=0.21,<0.23",
+]
 rerank = [
     "numpy>=1.26,<3",
     "onnxruntime>=1.20,<2",

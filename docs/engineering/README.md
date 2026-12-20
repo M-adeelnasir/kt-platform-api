@@ -236,9 +236,24 @@ inventing a universal target or summing unrelated metrics into a single winner s
 - [ ] AST teach-back, independent label review, module/symbol-context and matched-budget
   experiments, exact generation tokens, and production parser/readiness/load gates.
 
-Next implementation: claim/evidence verification and calibrated supported/contradicted/
-insufficient outcomes. AST promotion stays gated on a separately measured context/selection
-improvement; source provenance alone is not entailment. The [AST lesson](09-python-ast-chunking.md),
+- [x] Add an optional strict claim-output contract, per-citation prose NLI, server-rendered
+  answers, and supported/contradicted/insufficient diagnostic outcomes in the live API.
+- [x] Pin local NLI assets, reject truncation/invalid results, bound claims/pairs and scoring
+  time, withhold rejected claims, and require separate checks for code behavior/source files.
+- [x] Measure 24 calibration and 24 synthetic audit examples. Selected thresholds accept
+  6/6 supported audit claims with zero false supports, but three-way accuracy is 23/24;
+  retain disabled default and note small-label limits in
+  [ADR 0007](decisions/0007-claim-evidence-verification.md).
+- [x] Exercise real local generation plus NLI on a stated fact and an uncovered question;
+  validate this implementation with 301 tests, Ruff, and mypy (123 files).
+- [ ] Claim-verification teach-back, independent real KT labels, semantic atomicity,
+  multi-source/compound/conflicting/adversarial claims, full-answer and load evaluation,
+  durable assessments, and separate source/code checks. NLI is not an execution proof.
+
+Next implementation: bounded source/symbol checks for code claims, followed by independent
+claim labels and full-answer evaluation. AST promotion stays gated on a separately measured
+context/selection improvement; source provenance alone is not entailment. The
+[claim lesson](10-claim-verification.md), [AST lesson](09-python-ast-chunking.md),
 [provenance lesson](08-versioned-source-provenance.md),
 [structured-context lesson](07-structured-context.md),
 [reranking lesson](06-cross-encoder-reranking.md),

@@ -269,3 +269,38 @@ with six children. It uses isolated SQLite/in-memory vectors, generates no answe
 not modify the application DB/index. Real PostgreSQL application is still pending a valid
 local connection. All 263 tests, Ruff, and mypy (115 files) pass. See
 [ADR 0006](../decisions/0006-python-ast-chunking.md) and [Lesson 9](../09-python-ast-chunking.md).
+
+## Claim/evidence NLI — 2026-12-20
+
+The [claim-verification report](2026-12-20-claim-verification.json) evaluates the pinned
+FP32 `cross-encoder/nli-deberta-v3-xsmall` model on 48 synthetic prose pairs: 24 calibration,
+24 audit. Selection uses calibration only, requiring zero false supports and at least four
+accepted claims, then maximizing supported coverage, accuracy, and stricter thresholds.
+This selects entailment 0.98 / contradiction 0.95 / margin 0.15. Verification remains off.
+
+| Audit metric, 24 examples | Baseline 0.90/0.90 | Selected 0.98/0.95 |
+| --- | --- | --- |
+| Supported citation precision, one link per claim | 6/7 | 6/6 |
+| Supported-claim coverage | 6/6 | 6/6 |
+| False supports | 1 | 0 |
+| Three-way accuracy | 20/24 | 23/24 |
+| Abstention precision / recall | 1.0 / 0.9444 | 1.0 / 1.0 |
+
+The baseline falsely accepts "CSV export first appeared in version 8" from "version 8
+supports CSV export" (entailment 0.9559). The selected policy withholds it. A remaining
+audit error labels an unresolved temporary/original-file distinction as contradiction;
+both contradiction and insufficient cause abstention, but they are different diagnoses.
+Six accepted examples and author-written labels cannot establish general reliability.
+The report includes confusion counts, per-case scores, implementation/dataset/model hashes,
+and short-pair serial CPU timing. No retrieval or generated-answer quality is measured there.
+
+The [answer smoke](2026-12-20-claim-answer-smoke.json) separately runs real local Qwen
+generation and NLI through the shared live function. It accepts a stated retry-limit claim
+with an exact citation mapping and abstains on an uncovered backup policy. Both acceptance
+checks pass; two examples do not estimate answer quality. It makes no production DB/vector
+writes and does not apply the pending PostgreSQL migration.
+
+All 301 tests, Ruff, and mypy (123 files) pass. See
+[ADR 0007](../decisions/0007-claim-evidence-verification.md) and
+[Lesson 10](../10-claim-verification.md) for reproduction, contracts, error analysis, code
+boundaries, independent label review, and remaining enablement gates.

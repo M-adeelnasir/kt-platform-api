@@ -76,6 +76,13 @@ class Settings(BaseSettings):
     rerank_batch_size: int = Field(default=8, ge=1, le=32)
     rerank_threads: int = Field(default=2, ge=1, le=8)
     rerank_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
+    verification_enabled: bool = False
+    verification_model_path: str = ".models/nli/deberta-v3-xsmall"
+    verification_threads: int = Field(default=2, ge=1, le=8)
+    verification_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+    verification_entailment_threshold: float = Field(default=0.98, ge=0.5, le=1)
+    verification_contradiction_threshold: float = Field(default=0.95, ge=0.5, le=1)
+    verification_margin: float = Field(default=0.15, ge=0, le=1)
 
     @model_validator(mode="after")
     def validate_retrieval_options(self) -> Settings:

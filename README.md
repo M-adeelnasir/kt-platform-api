@@ -91,6 +91,8 @@ The [source-provenance lesson](docs/engineering/08-versioned-source-provenance.m
 Git snapshots, staged publication, historical source lookup, and commit/blob/path/line citations.
 The [Python AST lesson](docs/engineering/09-python-ast-chunking.md) adds versioned definition
 chunks and semantic parents, with a measured regression that keeps word windows as the default.
+The [claim-verification lesson](docs/engineering/10-claim-verification.md) adds optional
+claim-to-citation NLI, threshold calibration, explicit abstention, and code-check boundaries.
 The roadmap distinguishes implemented behavior from planned capabilities and measured results.
 
 ## Tech stack

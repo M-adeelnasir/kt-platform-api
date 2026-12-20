@@ -22,10 +22,11 @@ from ai.context import (
     search_texts,
 )
 from ai.lexical import BM25Index, LexicalRecord
-from ai.providers import get_embedder, get_llm, get_reranker
+from ai.providers import get_embedder, get_llm, get_nli, get_reranker
 from ai.reranker import RerankingError, rerank_candidates
 from ai.retrieval import RetrievalCapacityError, RetrievalMode, retrieve_candidates
 from ai.types import Citation, GroundedAnswer, LLMMessage, SourceReference
+from ai.verification import CLAIM_PROMPT, VerificationPolicy, verify_claims
 from config import get_settings
 from core.provenance import verified_sources
 from core.source_structure import SourceStructure
@@ -313,14 +314,31 @@ def generate_grounded_answer(
             citations=[],
             abstained=True,
         )
+    settings = get_settings()
+    # Resolve enabled assets before generation; missing verifier must never become a bypass.
+    verifier = get_nli() if settings.verification_enabled else None
     messages = [
-        LLMMessage(role="system", content=_system_prompt(subject)),
+        LLMMessage(
+            role="system",
+            content=_system_prompt(subject) + (CLAIM_PROMPT if verifier is not None else ""),
+        ),
         LLMMessage(
             role="user",
             content=f"Context passages:\n\n{_build_context(context)}\n\nQuestion: {question}",
         ),
     ]
     raw = get_llm().generate(messages, json_mode=True, temperature=0.0)
+    if verifier is not None:
+        return verify_claims(
+            raw.text,
+            context,
+            verifier,
+            policy=VerificationPolicy(
+                settings.verification_entailment_threshold,
+                settings.verification_contradiction_threshold,
+                settings.verification_margin,
+            ),
+        )
     return _parse_answer(raw.text, context)
 
 
