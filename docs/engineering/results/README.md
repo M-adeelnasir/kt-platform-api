@@ -380,5 +380,30 @@ and source fetch returns original current text. The combined API/CLI section tak
 This is functional evidence for restricted positive definition lookup. It is not a
 network-server, scale, retrieval-quality, MCP, or coding-agent evaluation. The API marks
 coverage incomplete. 358 tests pass with AI services unavailable; Ruff and mypy (136 files)
-pass. CI configuration now covers Windows/Linux, but hosted execution remains pending.
+pass. Both hosted Windows/Linux jobs subsequently pass for `87a142f` in
+[run 50670290359](https://github.com/M-adeelnasir/kt-platform-api/actions/runs/50670290359).
 See [Lesson 13](../13-read-only-developer-tools.md).
+
+## MCP and resumable investigation smoke — 2026-12-20
+
+The [MCP report](2026-12-20-mcp-investigation-smoke.json) captures committed
+`ai/retrieval.py` at `87a142f`, publishes actual Nomic embeddings to isolated storage,
+and calls the official `mcp==2.4.0` client/server against the real FastAPI application
+through ASGI transport. Three tools are discoverable with typed versioned results and
+read-only annotation hints. The investigation resolves exact current definition evidence
+in two calls. Checkpoint resume refetches evidence and completes in four cumulative calls;
+one deliberately injected transient lookup failure recovers in three calls.
+
+The simpler direct two-read path takes 66.89 ms; the MCP investigation takes 27.29 ms.
+These are single serial observations with the direct path first and warmed state for
+later calls. They do not measure protocol overhead, demonstrate a speedup, or establish
+p50/p95. There is no model-driven agent, IDE, production service, or load evaluation.
+Production DB/vector writes and answer generation are absent. The report records its
+measured implementation identity and correlated async tool/workflow/API traces.
+
+Tests separately launch real stdio discovery, propagate actual SDK cancellation, exercise
+retry/call/deadline limits, reject stale evidence, and check CLI checkpoint behavior.
+382 tests pass with AI services unavailable; Ruff and mypy (143 files) pass. CI now
+installs the optional agents extra on Windows and Linux. See
+[Lesson 14](../14-mcp-and-resumable-investigations.md) and
+[ADR 0011](../decisions/0011-mcp-and-bounded-investigations.md).

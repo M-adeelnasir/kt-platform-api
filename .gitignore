@@ -7,6 +7,7 @@
 .local_vectors/
 .models/
 .repository_snapshots/
+.investigations/
 
 # --- Python ---
 __pycache__/

@@ -281,15 +281,33 @@ inventing a universal target or summing unrelated metrics into a single winner s
   isolated storage; see [Lesson 13](13-read-only-developer-tools.md) and
   [ADR 0010](decisions/0010-symbol-tools-and-quality-checks.md).
 - [x] Add pinned Windows/Linux CI quality configuration and validate equivalent local
-  tests without AI services. Hosted workflow execution and branch protection remain pending.
+  tests without AI services. Both hosted jobs pass for `87a142f` in
+  [run 50670290359](https://github.com/M-adeelnasir/kt-platform-api/actions/runs/50670290359).
+  Branch protection remains pending.
 - [ ] Complete persistent/multi-file symbol and reference discovery, pagination/cancel,
   MCP/IDE/agent integration, bounded workflow orchestration, real auth/service/load gates,
   and independent learning/label review. These slices do not complete milestones 9–12.
 
-Next implementation: versioned read-only MCP/tool contracts, then bounded investigation
-state with retries, cancellation, and resume. Independent
+- [x] Expose versioned, typed, read-only MCP symbol/source tools and a bounded investigation
+  through the pinned official SDK; keep operator-selected API/KB scope outside tool inputs.
+- [x] Add transient-only retries, lifetime call budgets, deadlines, cancellation, typed
+  attempt ledgers, async traces, and explicit local checkpoints that refetch on resume.
+- [x] Validate real stdio discovery, actual SDK cancellation, stale evidence rejection,
+  CLI resume/overwrite behavior, and isolated publication/API/MCP integration; 382 tests,
+  Ruff, and mypy (143 files) pass. See [Lesson 14](14-mcp-and-resumable-investigations.md),
+  [ADR 0011](decisions/0011-mcp-and-bounded-investigations.md), and the
+  [reusable playbook](playbooks/python-symbol-investigation.md).
+- [x] Record an actual Git/Nomic/API/SDK smoke: two-call success, four cumulative calls
+  after resume, and three calls with one deliberately transient failure. Direct-call and
+  workflow timings are single order-dependent observations, not a quality/load comparison.
+- [ ] Complete cross-file imports/references and code search, a real LLM/IDE agent demo,
+  task-quality evaluation against direct calls, workflow teach-back, and deployment gates.
+
+Next implementation: cross-file Python import/reference discovery with explicit static-analysis
+limits and bounded, revision-consistent evidence. Independent
 claim labels and full-answer evaluation stay open. AST promotion stays gated on a separately measured
 context/selection improvement; source provenance alone is not entailment. The
+[MCP/workflow lesson](14-mcp-and-resumable-investigations.md),
 [developer-tool lesson](13-read-only-developer-tools.md),
 [cache lesson](12-embedding-cache-and-traces.md),
 [source-fact lesson](11-python-source-facts.md), [claim lesson](10-claim-verification.md),

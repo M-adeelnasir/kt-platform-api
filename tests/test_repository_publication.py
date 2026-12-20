@@ -961,3 +961,37 @@ def test_symbol_tool_capacity_and_integrity_fail_explicitly(environment: Environ
         ).status_code
         == 503
     )
+
+
+@pytest.mark.asyncio
+async def test_official_mcp_workflow_uses_real_scoped_api_and_current_source(
+    environment: Environment,
+) -> None:
+    import json
+
+    import httpx
+
+    mcp = pytest.importorskip("mcp")
+    from core.code_tools import ReadOnlyCodeTools, ToolBinding
+    from core.investigation import InvestigationState
+    from scripts.mcp_code_tools import build_server
+
+    env, store = environment, FaultStore()
+    publish(env, manifest("1", {"src/a.py": "def target(a=5): return a\n"}), store)
+    app = create_app()
+    app.dependency_overrides[db_session] = lambda: env.session
+    app.dependency_overrides[get_request_context] = lambda: RequestContext(
+        env.workspace, env.member
+    )
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app)) as http:
+        tools = ReadOnlyCodeTools(
+            ToolBinding(base_url="http://testserver", knowledge_base_id=env.kb.id), client=http
+        )
+        async with mcp.Client(build_server(tools)) as agent:
+            result = await agent.call_tool(
+                "kt_investigate_symbol_v1", {"target": {"name": "target"}}
+            )
+            assert not result.is_error
+            state = InvestigationState.model_validate_json(json.dumps(result.structured_content))
+            assert state.status == "complete" and state.calls_used == 2
+            assert state.evidence is not None and state.evidence.reference.commit == "1" * 40

@@ -8,6 +8,7 @@ uv run python -m evals.snapshot_smoke --output snapshot-smoke.json
 from __future__ import annotations
 
 import argparse
+import asyncio
 import hashlib
 import io
 import json
@@ -139,6 +140,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--expect-source-symbol")
     parser.add_argument("--expect-source-parameter")
+    parser.add_argument("--mcp-symbol", help="exercise MCP tools and checkpoint workflow")
     parser.add_argument(
         "--symbol", help="also exercise the symbol API and read-only CLI in process"
     )
@@ -315,7 +317,8 @@ def main(argv: list[str] | None = None) -> int:
                         "expected_parameter": args.expect_source_parameter,
                     }
                 symbol_tools = None
-                if args.symbol:
+                mcp_tools = None
+                if args.symbol or args.mcp_symbol:
                     from fastapi.testclient import TestClient
 
                     from app.deps import RequestContext, db_session, get_request_context
@@ -327,10 +330,11 @@ def main(argv: list[str] | None = None) -> int:
                     app.dependency_overrides[get_request_context] = lambda: RequestContext(
                         workspace, member
                     )
+                    symbol_name = args.symbol or args.mcp_symbol
                     started = perf_counter()
                     with TestClient(app) as api:
                         response = api.get(
-                            f"/knowledge-bases/{kb_id}/symbols", params={"name": args.symbol}
+                            f"/knowledge-bases/{kb_id}/symbols", params={"name": symbol_name}
                         )
                         response.raise_for_status()
                         symbols = response.json()
@@ -338,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
                         raise ValueError("symbol smoke did not find a complete definition")
                     cli_outputs = []
                     for command in [
-                        ["find-symbol", args.symbol],
+                        ["find-symbol", symbol_name],
                         ["get-source", symbols["matches"][0]["chunk_id"]],
                     ]:
                         output = io.StringIO()
@@ -367,7 +371,7 @@ def main(argv: list[str] | None = None) -> int:
                             "symbol/CLI source identity differs from captured revision"
                         )
                     symbol_tools = {
-                        "symbol": args.symbol,
+                        "symbol": symbol_name,
                         "api_result": symbols,
                         "cli_find_symbol": cli_outputs[0],
                         "cli_get_source": cli_outputs[1],
@@ -377,6 +381,17 @@ def main(argv: list[str] | None = None) -> int:
                             "FastAPI and CLI through in-process TestClient; no network server"
                         ),
                     }
+                    if args.mcp_symbol:
+                        from core.code_tools import ToolBinding
+                        from evals.mcp_smoke import exercise_mcp
+
+                        mcp_tools = asyncio.run(
+                            exercise_mcp(
+                                app,
+                                ToolBinding(base_url="http://testserver", knowledge_base_id=kb_id),
+                                args.mcp_symbol,
+                            )
+                        )
                 payload = {
                     "schema_version": 1,
                     "generated_at": datetime.now(UTC).isoformat(),
@@ -404,6 +419,7 @@ def main(argv: list[str] | None = None) -> int:
                     "source_fact_challenges": challenges,
                     "generation": generation,
                     "symbol_tools": symbol_tools,
+                    "mcp_tools": mcp_tools,
                     "production_database_or_vectors_written": False,
                     "quality_or_load_benchmark": False,
                     "implementation_sha256": measured_code,

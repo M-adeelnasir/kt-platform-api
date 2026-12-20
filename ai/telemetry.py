@@ -5,13 +5,13 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable, Coroutine, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field
 from functools import wraps
 from time import perf_counter
-from typing import ParamSpec, TypeVar
+from typing import Any, ParamSpec, TypeVar
 
 logger = logging.getLogger(__name__)
 P = ParamSpec("P")
@@ -76,6 +76,33 @@ def traced(operation: str) -> Callable[[Callable[P, T]], Callable[P, T]]:
             started = perf_counter()
             try:
                 return function(*args, **kwargs)
+            except BaseException as exc:
+                trace.status, trace.error_type = "error", type(exc).__name__
+                raise
+            finally:
+                trace.total_ms = (perf_counter() - started) * 1000
+                _active.reset(token)
+                if (collector := _collector.get()) is not None:
+                    collector.append(trace)
+                logger.info("pipeline_trace %s", json.dumps(asdict(trace), sort_keys=True))
+
+        return wrapped
+
+    return decorate
+
+
+def async_traced(
+    operation: str,
+) -> Callable[[Callable[P, Awaitable[T]]], Callable[P, Coroutine[Any, Any, T]]]:
+    def decorate(function: Callable[P, Awaitable[T]]) -> Callable[P, Coroutine[Any, Any, T]]:
+        @wraps(function)
+        async def wrapped(*args: P.args, **kwargs: P.kwargs) -> T:
+            parent = _active.get()
+            trace = OperationTrace(operation, parent_trace_id=parent.trace_id if parent else None)
+            token = _active.set(trace)
+            started = perf_counter()
+            try:
+                return await function(*args, **kwargs)
             except BaseException as exc:
                 trace.status, trace.error_type = "error", type(exc).__name__
                 raise

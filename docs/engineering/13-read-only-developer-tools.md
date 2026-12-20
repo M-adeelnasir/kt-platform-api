@@ -117,8 +117,10 @@ installed environment intact. It does not need local model weights or applicatio
 Permissions are limited to repository contents read; checkout credentials are not persisted.
 The jobs have a 20-minute limit and cancel superseded runs. No deployment, publishing,
 artifact upload, production credentials, or message sending is configured. The equivalent
-local tests passed with AI services unavailable. Hosted Windows/Linux jobs still require
-the workflow to be pushed and run; no hosted success is claimed or branch protection changed.
+local tests passed with AI services unavailable. After pushing `87a142f`, both hosted
+Windows/Linux jobs pass in
+[run 50670290359](https://github.com/M-adeelnasir/kt-platform-api/actions/runs/50670290359).
+Branch protection remains a separate repository setting and has not been changed.
 
 Primary configuration references checked for this workflow:
 [checkout](https://github.com/actions/checkout),
@@ -129,9 +131,10 @@ Primary configuration references checked for this workflow:
 Explain candidate matching versus definition evidence, why `complete` stays false, and
 which facts a code tool can establish without model inference. Trace a returned symbol to
 its original chunk and historical/current status. Diagnose a 503 caused by broad filters.
-Explain why the CLI is not yet MCP and why the CI configuration is not a hosted CI result.
+Explain the API/CLI contract, how MCP adds protocol discovery, and why CI configuration
+and an observed hosted CI result are separate evidence.
 
-Next independent implementation: versioned read-only tool contracts/MCP, then a bounded
-investigation workflow with retry/cancel/resume traces. Keep the remaining ANN/quantization,
+The subsequent [Lesson 14](14-mcp-and-resumable-investigations.md) adds versioned read-only
+MCP contracts and a bounded investigation with retry/cancel/resume traces. Keep ANN/quantization,
 full-load, source freshness/retention, actual identity, and real PostgreSQL/vector-backend
 gates visible. Independent labels and teach-back exercises remain separate from code checks.

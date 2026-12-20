@@ -39,7 +39,7 @@ jobs:
           python-version: "3.12"
           enable-cache: false
       - name: Install locked dependencies including optional inference runtimes
-        run: uv sync --frozen --extra verification --extra rerank
+        run: uv sync --frozen --extra verification --extra rerank --extra agents
       - name: Check lock consistency
         run: uv lock --check --offline
       - name: Lint

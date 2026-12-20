@@ -17,7 +17,9 @@ the existing actual-authentication gate for shared deployment.
 
 Add pinned Windows/Linux CI quality configuration using Python 3.12 and the frozen lockfile,
 including optional runtimes, without application services/model weights. This advances
-milestone 12 alongside the first 9/10 tool slice. Hosted execution remains pending push/run.
+milestone 12 alongside the first 9/10 tool slice. Both hosted Windows/Linux jobs pass
+after pushing `87a142f` in
+[run 50670290359](https://github.com/M-adeelnasir/kt-platform-api/actions/runs/50670290359).
 
 ## Validation
 
@@ -34,6 +36,6 @@ The query avoids model calls and provides inspectable source evidence. It sacrif
 coverage and large-repository scale: 32 candidate chunks, eight parsed files, parser limits,
 and a 64 KiB response bound. SQL scan time is not bounded by the result limit. Statement
 deadlines, persistent indexing, pagination, cancellation, Unicode query handling, imports,
-references, multi-file investigation, actual auth, and hosted CI validation remain open.
+references, multi-file investigation, actual auth, and service integration gates remain open.
 
 See [Lesson 13](../13-read-only-developer-tools.md) for reproduction and the exact boundary.
