@@ -20,7 +20,7 @@ from sqlalchemy.pool import StaticPool
 
 from ai.code_chunking import AST_POLICY, WORD_POLICY, ChunkPolicy
 from ai.rag import retrieve
-from ai.types import LLMResult
+from ai.types import LLMResult, SourceFact
 from app.deps import RequestContext, db_session, get_request_context
 from app.main import create_app
 from config.settings import Settings
@@ -33,6 +33,7 @@ from core.repository_snapshot import (
     blob_hash,
     text_hash,
 )
+from core.source_facts import source_fact_catalogues
 from data.db import Base
 from data.models import KnowledgeBase, Member, Source, Workspace
 from data.repositories import ChunkRepository, DocumentRepository
@@ -609,3 +610,114 @@ def test_pre_ast_sources_without_policy_key_remain_word_versioned(environment: E
     assert source.reference.chunking_policy == WORD_POLICY and source.reference.symbol is None
     with pytest.raises(SnapshotError, match="versioned source"):
         publish(env, manifest("2", {"src/code.py": AST_SOURCE}, policy=AST_POLICY), store)
+
+
+@pytest.mark.parametrize("policy", [WORD_POLICY, AST_POLICY])
+def test_current_source_fact_answers_use_scoped_exact_committed_source(
+    environment: Environment, monkeypatch: pytest.MonkeyPatch, policy: ChunkPolicy
+) -> None:
+    import json
+
+    env, store = environment, FaultStore()
+    published = publish(
+        env,
+        manifest("1", {"src/code.py": "def retry(attempts=5): return attempts\n"}, policy=policy),
+        store,
+    )
+    monkeypatch.setattr(
+        "ai.rag.get_settings", lambda: Settings(retrieval_mode="lexical", verification_enabled=True)
+    )
+    retrieved = retrieve(
+        env.session, workspace=env.workspace, knowledge_base_id=env.kb.id, query="retry", top_k=1
+    )
+    facts = retrieved[0].source_facts
+    target = next(f for f in facts if f.parameter == "attempts")
+    assert target.source.commit == published.commit
+    raw = (
+        client(env)
+        .get(f"/knowledge-bases/{env.kb.id}/sources/chunks/{target.chunk_id}")
+        .json()["text"]
+    )
+    assert "def retry(attempts=5)" in raw
+    llm, nli = Mock(), Mock()
+    llm.generate.return_value = LLMResult(
+        text=json.dumps(
+            {
+                "claims": [{"kind": "source_fact", "fact_id": target.id, "citations": [1]}],
+                "abstained": False,
+            }
+        ),
+        model="stub",
+    )
+    monkeypatch.setattr("ai.rag.get_llm", lambda: llm)
+    monkeypatch.setattr("ai.rag.get_nli", lambda: nli)
+    response = client(env).post(f"/knowledge-bases/{env.kb.id}/ask", json={"question": "retry"})
+    assert response.status_code == 200 and not response.json()["abstained"]
+    assert response.json()["answer"] == target.text
+    assert response.json()["claims"][0]["source_fact"]["source"]["commit"] == published.commit
+    nli.score.assert_not_called()
+
+
+def test_source_fact_catalogue_excludes_history_other_scopes_and_forged_refs(
+    environment: Environment,
+) -> None:
+    from core.provenance import ProvenanceError
+
+    env, store = environment, FaultStore()
+    original = publish(env, manifest("1", {"src/code.py": "def f(a=1): pass\n"}), store)
+    chunk_id = SnapshotRepository(env.session, env.workspace.id).chunks(original.snapshot_id)[0].id
+    refs = verified_sources(
+        env.session,
+        workspace_id=env.workspace.id,
+        knowledge_base_id=env.kb.id,
+        chunk_ids=[chunk_id],
+    )
+
+    def catalog(ws_id: uuid.UUID, kb_id: uuid.UUID) -> dict[uuid.UUID, tuple[SourceFact, ...]]:
+        return source_fact_catalogues(
+            env.session, workspace_id=ws_id, knowledge_base_id=kb_id, sources=refs
+        )
+
+    assert catalog(uuid.uuid4(), env.kb.id) == {}
+    assert catalog(env.workspace.id, env.other_kb.id) == {}
+    assert catalog(env.workspace.id, env.kb.id)
+    original_ref = refs[chunk_id]
+    refs[chunk_id] = original_ref.model_copy(
+        update={"reference": original_ref.reference.model_copy(update={"commit": "0" * 40})}
+    )
+    with pytest.raises(ProvenanceError, match="scoped"):
+        catalog(env.workspace.id, env.kb.id)
+    refs[chunk_id] = original_ref
+    publish(env, manifest("2", {"src/code.py": "def f(a=2): pass\n"}), store)
+    assert catalog(env.workspace.id, env.kb.id) == {}
+
+
+@pytest.mark.parametrize("failure", ["syntax", "catalogue"])
+def test_source_fact_admission_and_limits_do_not_silently_support_code(
+    environment: Environment, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    env, store = environment, FaultStore()
+    text = (
+        "def broken(:\n"
+        if failure == "syntax"
+        else "def f(" + ",".join(f"a{i}={i}" for i in range(33)) + "): pass\n"
+    )
+    publish(env, manifest("1", {"src/code.py": text}), store)
+    monkeypatch.setattr(
+        "ai.rag.get_settings", lambda: Settings(retrieval_mode="lexical", verification_enabled=True)
+    )
+    if failure == "catalogue":
+        unavailable = Mock(side_effect=AssertionError("no generation above budget"))
+        monkeypatch.setattr("ai.rag.get_llm", unavailable)
+        response = client(env).post(f"/knowledge-bases/{env.kb.id}/ask", json={"question": "f"})
+        assert response.status_code == 503
+        unavailable.assert_not_called()
+    else:
+        result = retrieve(
+            env.session,
+            workspace=env.workspace,
+            knowledge_base_id=env.kb.id,
+            query="broken",
+            top_k=1,
+        )
+        assert result[0].source_facts == ()

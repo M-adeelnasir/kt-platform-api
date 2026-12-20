@@ -68,6 +68,19 @@ class Citation(BaseModel):
 VerificationStatus = Literal["supported", "contradicted", "insufficient"]
 
 
+class SourceFact(BaseModel):
+    """A server-derived syntax fact, not a model-authored behavior assertion."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    id: str = Field(pattern=r"^sf_[0-9a-f]{64}$")
+    chunk_id: str
+    operation: Literal["python_definition", "python_literal_default"]
+    symbol: str
+    parameter: str | None = None
+    text: str
+    source: SourceReference
+
+
 class EvidenceCheck(BaseModel):
     chunk_id: str
     status: VerificationStatus
@@ -94,6 +107,7 @@ class AnswerVerification(BaseModel):
 class SupportedClaim(BaseModel):
     text: str
     citation_ids: list[str]
+    source_fact: SourceFact | None = None
 
 
 class GroundedAnswer(BaseModel):

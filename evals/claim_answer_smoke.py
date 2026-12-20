@@ -13,30 +13,13 @@ from pathlib import Path
 from time import perf_counter
 from unittest.mock import patch
 
-from ai.llm import LLMProvider
 from ai.nli import MODEL_ID, MODEL_REVISION
 from ai.providers import get_llm
 from ai.rag import ContextChunk, generate_grounded_answer
-from ai.types import LLMMessage, LLMResult
 from config import get_settings
+from evals.recording import RecordingLLM
 from evals.retrieval import _digest, _git_output
 from evals.snapshot_smoke import implementation_hash
-
-
-class RecordingLLM:
-    def __init__(self, provider: LLMProvider) -> None:
-        self.provider = provider
-        self.last: LLMResult | None = None
-
-    def generate(
-        self,
-        messages: list[LLMMessage],
-        *,
-        json_mode: bool = False,
-        temperature: float | None = None,
-    ) -> LLMResult:
-        self.last = self.provider.generate(messages, json_mode=json_mode, temperature=temperature)
-        return self.last
 
 
 def main(argv: list[str] | None = None) -> int:

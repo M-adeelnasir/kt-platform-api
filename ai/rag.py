@@ -8,6 +8,7 @@ downstream; the eval harness (later) measures how well it holds.
 
 from __future__ import annotations
 
+import json
 import logging
 import uuid
 from dataclasses import dataclass, replace
@@ -25,10 +26,12 @@ from ai.lexical import BM25Index, LexicalRecord
 from ai.providers import get_embedder, get_llm, get_nli, get_reranker
 from ai.reranker import RerankingError, rerank_candidates
 from ai.retrieval import RetrievalCapacityError, RetrievalMode, retrieve_candidates
-from ai.types import Citation, GroundedAnswer, LLMMessage, SourceReference
+from ai.source_facts import MAX_CATALOGUE_BYTES, MAX_FACTS
+from ai.types import Citation, GroundedAnswer, LLMMessage, SourceFact, SourceReference
 from ai.verification import CLAIM_PROMPT, VerificationPolicy, verify_claims
 from config import get_settings
 from core.provenance import verified_sources
+from core.source_facts import source_fact_catalogues
 from core.source_structure import SourceStructure
 from data.models import Workspace
 from data.repositories import (
@@ -71,6 +74,7 @@ class RetrievedChunk:
     parent_id: str | None = None
     retrieval_role: str = "matched"
     source: SourceReference | None = None
+    source_facts: tuple[SourceFact, ...] = ()
 
 
 def retrieve(
@@ -255,10 +259,21 @@ def retrieve(
             knowledge_base_id=knowledge_base_id,
             chunk_ids=[c.chunk_id for c in retrieved if c.document_id in snapshot_documents],
         )
+        catalogues = (
+            source_fact_catalogues(
+                session,
+                workspace_id=workspace.id,
+                knowledge_base_id=knowledge_base_id,
+                sources=refs,
+            )
+            if settings.verification_enabled
+            else {}
+        )
         retrieved = [
             replace(
                 c,
                 source=refs[c.chunk_id].reference,
+                source_facts=catalogues.get(c.chunk_id, ()),
                 url=f"/knowledge-bases/{knowledge_base_id}/sources/chunks/{c.chunk_id}",
             )
             if c.document_id in snapshot_documents
@@ -279,12 +294,25 @@ class ContextChunk:
     title: str | None = None
     url: str | None = None
     source: SourceReference | None = None
+    source_facts: tuple[SourceFact, ...] = ()
 
 
-def _build_context(chunks: list[ContextChunk]) -> str:
-    return "\n\n".join(
+def _build_context(chunks: list[ContextChunk], *, source_facts: bool = False) -> str:
+    context = "\n\n".join(
         context_block(i, c.document_id, c.text, c.title) for i, c in enumerate(chunks, 1)
     )
+    if source_facts:
+        facts = [
+            {"fact_id": f.id, "text": f.text, "citations": [i]}
+            for i, chunk in enumerate(chunks, 1)
+            for f in chunk.source_facts
+        ]
+        catalogue = json.dumps(facts, ensure_ascii=False)
+        if len(facts) > MAX_FACTS or len(catalogue.encode("utf-8")) > MAX_CATALOGUE_BYTES:
+            raise RetrievalCapacityError("source fact prompt catalogue budget exceeded")
+        if facts:
+            context += "\n\nServer source-fact catalogue (syntax only):\n" + catalogue
+    return context
 
 
 def _system_prompt(subject: str | None) -> str:
@@ -315,6 +343,7 @@ def generate_grounded_answer(
             abstained=True,
         )
     settings = get_settings()
+    rendered = _build_context(context, source_facts=settings.verification_enabled)
     # Resolve enabled assets before generation; missing verifier must never become a bypass.
     verifier = get_nli() if settings.verification_enabled else None
     messages = [
@@ -324,7 +353,7 @@ def generate_grounded_answer(
         ),
         LLMMessage(
             role="user",
-            content=f"Context passages:\n\n{_build_context(context)}\n\nQuestion: {question}",
+            content=f"Context passages:\n\n{rendered}\n\nQuestion: {question}",
         ),
     ]
     raw = get_llm().generate(messages, json_mode=True, temperature=0.0)
@@ -365,6 +394,7 @@ def answer_question(
             title=c.title,
             url=c.url,
             source=c.source,
+            source_facts=c.source_facts,
         )
         for c in retrieved
     ]

@@ -20,6 +20,7 @@ from ai.types import (
     ClaimCheck,
     EvidenceCheck,
     GroundedAnswer,
+    SourceFact,
     SupportedClaim,
     VerificationStatus,
 )
@@ -31,6 +32,11 @@ CLAIM_PROMPT = (
     "\nFor this request, replace the earlier output shape with exactly this JSON shape:\n"
     '{"claims": [{"text": string, "citations": number[], '
     '"kind": "prose" | "code_behavior"}], "abstained": boolean}\n'
+    'A claim may instead be exactly {"kind": "source_fact", "fact_id": string, '
+    '"citations": [number]}. Select its fact_id and single citation number from the '
+    "server source-fact catalogue. Do not write a text field for a source_fact. "
+    "Use source_fact for definition locations or literal parameter defaults. "
+    "A source fact describes syntax at one commit, never execution or runtime binding.\n"
     "Write at most 8 short, atomic factual claims, each with 1 to 4 passage numbers. "
     "Every claim must be directly supported by EACH of its cited passages independently. "
     "Do not add an answer field, headings, or uncited commentary. Mark statements about "
@@ -74,9 +80,16 @@ class ClaimPayload(BaseModel):
     kind: Literal["prose", "code_behavior"]
 
 
+class SourceFactPayload(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    kind: Literal["source_fact"]
+    fact_id: str = Field(pattern=r"^sf_[0-9a-f]{64}$")
+    citations: list[int] = Field(min_length=1, max_length=1)
+
+
 class ClaimsPayload(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
-    claims: list[ClaimPayload] = Field(max_length=8)
+    claims: list[ClaimPayload | SourceFactPayload] = Field(max_length=8)
     abstained: bool
 
 
@@ -117,7 +130,8 @@ def verify_claims(
         not payload.claims
         or len({c.chunk_id for c in chunks}) != len(chunks)
         or any(
-            not claim.text.strip() or any(i < 1 or i > len(chunks) for i in claim.citations)
+            (isinstance(claim, ClaimPayload) and not claim.text.strip())
+            or any(i < 1 or i > len(chunks) for i in claim.citations)
             for claim in payload.claims
         )
     ):
@@ -125,9 +139,44 @@ def verify_claims(
 
     pairs = []
     targets = []
+    resolved: list[tuple[str, SourceFact | None]] = []
     for index, claim in enumerate(payload.claims, 1):
         check = ClaimCheck(claim_index=index, status="insufficient")
         summary.checks.append(check)
+        if isinstance(claim, SourceFactPayload):
+            summary.method = "claim-evidence-v2"
+            chunk = chunks[claim.citations[0] - 1]
+            fact = next((f for f in chunk.source_facts if f.id == claim.fact_id), None)
+            valid = (
+                fact is not None
+                and chunk.source is not None
+                and fact.chunk_id == chunk.chunk_id
+                and all(
+                    getattr(fact.source, k) == getattr(chunk.source, k)
+                    for k in (
+                        "repository_key",
+                        "commit",
+                        "blob",
+                        "path",
+                        "content_sha256",
+                        "chunking_policy",
+                    )
+                )
+                and chunk.source.start_char
+                <= fact.source.start_char
+                < fact.source.end_char
+                <= chunk.source.end_char
+            )
+            check.evidence.append(
+                EvidenceCheck(
+                    chunk_id=chunk.chunk_id,
+                    status="supported" if valid else "insufficient",
+                    reason=fact.operation if valid and fact else "unknown_source_fact",
+                )
+            )
+            resolved.append((fact.text, fact) if valid and fact else ("", None))
+            continue
+        resolved.append((claim.text.strip(), None))
         for ref in dict.fromkeys(claim.citations):
             source = chunks[ref - 1]
             # Only known prose snapshot formats can enter this prose verifier.
@@ -178,10 +227,11 @@ def verify_claims(
 
     claims = [
         SupportedClaim(
-            text=c.text.strip(),
+            text=text,
             citation_ids=[chunks[i - 1].chunk_id for i in dict.fromkeys(c.citations)],
+            source_fact=fact,
         )
-        for c in payload.claims
+        for c, (text, fact) in zip(payload.claims, resolved, strict=True)
     ]
     citations = [
         Citation(

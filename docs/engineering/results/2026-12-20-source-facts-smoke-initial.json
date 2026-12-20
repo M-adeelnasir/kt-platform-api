@@ -1,0 +1,572 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-20T11:49:48.244599+00:00",
+  "snapshot_commit": "efb1637f845baa0cbdf034440b30b5e78887b803",
+  "snapshot_tree": "d721c61a604937dae93524d81b86e59942d43bf2",
+  "manifest_sha256": "994f4269d8accdf284fab9a4d87e199701c788d68a9a6ab1421ccf9c94e6c67f",
+  "chunking_policy": "git-python-ast450-v1",
+  "include": [
+    "ai/retrieval.py"
+  ],
+  "publication": {
+    "source_id": "df27b772-c2d8-54e4-a5d8-b7b14a6952fc",
+    "snapshot_id": "a8689292-a4f6-5cf7-a5d5-02e129805858",
+    "commit": "efb1637f845baa0cbdf034440b30b5e78887b803",
+    "files": 1,
+    "chunks": 4,
+    "cleanup_pending": false
+  },
+  "question": "What literal default does reciprocal_rank_fusion declare for rank_constant? Select only that source fact.",
+  "embed_model": "nomic-embed-text:latest",
+  "embed_digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+  "embed_dim": 768,
+  "document_prefix": "search_document: ",
+  "query_prefix": "search_query: ",
+  "embedding_truncate": false,
+  "publication_ms": 4728.071699850261,
+  "retrieval_ms": 124.06850000843406,
+  "source_lookup_ms": 12.251000385731459,
+  "evidence": [
+    {
+      "chunk_id": "9eb86b65-bd2e-5604-a4d3-e5aa23243c5f",
+      "document_id": "3a166f40-f12f-531a-8c04-8cd90e861b79",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "efb1637f845baa0cbdf034440b30b5e78887b803",
+        "blob": "a9f3871e6d7060d28b710572b56dc1aa39c50688",
+        "path": "ai/retrieval.py",
+        "content_sha256": "f84cdd5d4152fbf857c0eca8d290d822b3d808c1e6d89efc4a9219c37b82c1cd",
+        "start_char": 690,
+        "end_char": 1796,
+        "start_line": 24,
+        "end_line": 46,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "reciprocal_rank_fusion"
+      },
+      "text": "def reciprocal_rank_fusion(\n    rankings: Sequence[Sequence[VectorMatch]], *, top_k: int, rank_constant: int = 60\n) -> list[VectorMatch]:\n    if type(top_k) is not int or top_k < 1 or type(rank_constant) is not int or rank_constant < 1:\n        raise ValueError(\"top_k and rank_constant must be positive integers\")\n    scores: dict[str, float] = defaultdict(float)\n    originals: dict[str, VectorMatch] = {}\n    ranks: dict[str, dict[str, int]] = defaultdict(dict)\n    for branch, ranking in enumerate(rankings):\n        seen: set[str] = set()\n        for rank, match in enumerate(ranking, start=1):\n            if match.id in seen:\n                continue\n            seen.add(match.id)\n            originals.setdefault(match.id, match)\n            ranks[match.id][f\"rrf_branch_{branch}_rank\"] = rank\n            scores[match.id] += 1.0 / (rank_constant + rank)\n    return [\n        VectorMatch(\n            rid, score, {**originals[rid].metadata, **ranks[rid], \"retrieval_score_type\": \"rrf\"}\n        )\n        for rid, score in sorted(scores.items(), key=lambda item: (-item[1], item[0]))[:top_k]\n    ]\n",
+      "is_current": true
+    },
+    {
+      "chunk_id": "a7920c26-32aa-587e-b0be-674096b688da",
+      "document_id": "3a166f40-f12f-531a-8c04-8cd90e861b79",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "efb1637f845baa0cbdf034440b30b5e78887b803",
+        "blob": "a9f3871e6d7060d28b710572b56dc1aa39c50688",
+        "path": "ai/retrieval.py",
+        "content_sha256": "f84cdd5d4152fbf857c0eca8d290d822b3d808c1e6d89efc4a9219c37b82c1cd",
+        "start_char": 0,
+        "end_char": 563,
+        "start_line": 1,
+        "end_line": 19,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": null
+      },
+      "text": "\"\"\"Shared candidate search used by the live RAG path and fixture evaluations.\n\nDatabase hydration and fixture labels remain adapter-specific. Lexical statistics\nare scope-filtered before scoring; fusion uses ranks rather than incomparable scores.\n\"\"\"\n\nfrom __future__ import annotations\n\nfrom collections import defaultdict\nfrom collections.abc import Sequence\nfrom typing import Literal\n\nfrom ai.embedder import Embedder\nfrom ai.lexical import BM25Index\nfrom vector.client import VectorMatch, VectorStore\n\nRetrievalMode = Literal[\"dense\", \"lexical\", \"hybrid\"]\n\n\n",
+      "is_current": true
+    },
+    {
+      "chunk_id": "aac40b96-49b4-5e33-bac9-d560c6f74a9a",
+      "document_id": "3a166f40-f12f-531a-8c04-8cd90e861b79",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "efb1637f845baa0cbdf034440b30b5e78887b803",
+        "blob": "a9f3871e6d7060d28b710572b56dc1aa39c50688",
+        "path": "ai/retrieval.py",
+        "content_sha256": "f84cdd5d4152fbf857c0eca8d290d822b3d808c1e6d89efc4a9219c37b82c1cd",
+        "start_char": 1798,
+        "end_char": 3654,
+        "start_line": 49,
+        "end_line": 90,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "retrieve_candidates"
+      },
+      "text": "def retrieve_candidates(\n    query: str,\n    *,\n    embedder: Embedder | None,\n    store: VectorStore | None,\n    namespace: str,\n    top_k: int,\n    metadata_filter: dict[str, object] | None = None,\n    mode: RetrievalMode = \"dense\",\n    lexical_index: BM25Index | None = None,\n    candidate_k: int = 40,\n    rank_constant: int = 60,\n) -> list[VectorMatch]:\n    if not namespace:\n        raise ValueError(\"namespace is required for retrieval\")\n    if type(top_k) is not int or top_k < 1:\n        raise ValueError(\"top_k must be a positive integer\")\n    if mode not in (\"dense\", \"lexical\", \"hybrid\"):\n        raise ValueError(\"unknown retrieval mode\")\n    if mode != \"dense\" and (lexical_index is None or lexical_index.namespace != namespace):\n        raise ValueError(\"a matching scoped lexical index is required\")\n    if mode == \"hybrid\" and (type(candidate_k) is not int or candidate_k < top_k):\n        raise ValueError(\"candidate_k must be an integer >= top_k\")\n    if type(rank_constant) is not int or rank_constant < 1:\n        raise ValueError(\"rank_constant must be a positive integer\")\n    limit = candidate_k if mode == \"hybrid\" else top_k\n    dense: list[VectorMatch] = []\n    if mode != \"lexical\":\n        if embedder is None or store is None:\n            raise ValueError(\"dense retrieval requires an embedder and vector store\")\n        vector = embedder.embed_query(query)\n        dense = store.query(namespace, vector, top_k=limit, metadata_filter=metadata_filter)\n    lexical = (\n        lexical_index.query(namespace, query, top_k=limit, metadata_filter=metadata_filter)\n        if mode != \"dense\" and lexical_index is not None\n        else []\n    )\n    if mode == \"dense\":\n        return dense\n    if mode == \"lexical\":\n        return lexical\n    return reciprocal_rank_fusion([dense, lexical], top_k=top_k, rank_constant=rank_constant)\n",
+      "is_current": true
+    }
+  ],
+  "storage": "isolated SQLite with JSON-compatible DDL + exact cosine vectors",
+  "live_retrieval_adapter_exercised": true,
+  "answer_generation_run": true,
+  "source_facts": [
+    {
+      "id": "sf_6dba468f01f151073d8db4c8a78642f5d3f0bd7f3cfb3b33857bcb2bae60990f",
+      "chunk_id": "9eb86b65-bd2e-5604-a4d3-e5aa23243c5f",
+      "operation": "python_definition",
+      "symbol": "reciprocal_rank_fusion",
+      "parameter": null,
+      "text": "Source ` ai/retrieval.py ` at commit ` efb1637f845baa0cbdf034440b30b5e78887b803 ` (lines 24-46) contains the Python function definition ` reciprocal_rank_fusion `.",
+      "source": {
+        "repository_key": "kt-platform-api",
+        "commit": "efb1637f845baa0cbdf034440b30b5e78887b803",
+        "blob": "a9f3871e6d7060d28b710572b56dc1aa39c50688",
+        "path": "ai/retrieval.py",
+        "content_sha256": "f84cdd5d4152fbf857c0eca8d290d822b3d808c1e6d89efc4a9219c37b82c1cd",
+        "start_char": 690,
+        "end_char": 1795,
+        "start_line": 24,
+        "end_line": 46,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "reciprocal_rank_fusion"
+      }
+    },
+    {
+      "id": "sf_4910f71617668c6c890d309a03cdfc6e8ff3462c0e37c86ecca788ae1e5bff4e",
+      "chunk_id": "9eb86b65-bd2e-5604-a4d3-e5aa23243c5f",
+      "operation": "python_literal_default",
+      "symbol": "reciprocal_rank_fusion",
+      "parameter": "rank_constant",
+      "text": "Source ` ai/retrieval.py ` at commit ` efb1637f845baa0cbdf034440b30b5e78887b803 ` (lines 24-46) declares parameter ` rank_constant ` of ` reciprocal_rank_fusion ` with the literal default ` 60 `.",
+      "source": {
+        "repository_key": "kt-platform-api",
+        "commit": "efb1637f845baa0cbdf034440b30b5e78887b803",
+        "blob": "a9f3871e6d7060d28b710572b56dc1aa39c50688",
+        "path": "ai/retrieval.py",
+        "content_sha256": "f84cdd5d4152fbf857c0eca8d290d822b3d808c1e6d89efc4a9219c37b82c1cd",
+        "start_char": 690,
+        "end_char": 1795,
+        "start_line": 24,
+        "end_line": 46,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "reciprocal_rank_fusion"
+      }
+    },
+    {
+      "id": "sf_542eac2fa8b101e1a62647e52641cddcd987403ef7c61aa70b27de2150c7d7cd",
+      "chunk_id": "aac40b96-49b4-5e33-bac9-d560c6f74a9a",
+      "operation": "python_definition",
+      "symbol": "retrieve_candidates",
+      "parameter": null,
+      "text": "Source ` ai/retrieval.py ` at commit ` efb1637f845baa0cbdf034440b30b5e78887b803 ` (lines 49-90) contains the Python function definition ` retrieve_candidates `.",
+      "source": {
+        "repository_key": "kt-platform-api",
+        "commit": "efb1637f845baa0cbdf034440b30b5e78887b803",
+        "blob": "a9f3871e6d7060d28b710572b56dc1aa39c50688",
+        "path": "ai/retrieval.py",
+        "content_sha256": "f84cdd5d4152fbf857c0eca8d290d822b3d808c1e6d89efc4a9219c37b82c1cd",
+        "start_char": 1798,
+        "end_char": 3653,
+        "start_line": 49,
+        "end_line": 90,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "retrieve_candidates"
+      }
+    },
+    {
+      "id": "sf_720e7f7c0c0b14d089da8a0c60495050c0cf88e23f37d1e971773d9f5a34fff9",
+      "chunk_id": "aac40b96-49b4-5e33-bac9-d560c6f74a9a",
+      "operation": "python_literal_default",
+      "symbol": "retrieve_candidates",
+      "parameter": "metadata_filter",
+      "text": "Source ` ai/retrieval.py ` at commit ` efb1637f845baa0cbdf034440b30b5e78887b803 ` (lines 49-90) declares parameter ` metadata_filter ` of ` retrieve_candidates ` with the literal default ` None `.",
+      "source": {
+        "repository_key": "kt-platform-api",
+        "commit": "efb1637f845baa0cbdf034440b30b5e78887b803",
+        "blob": "a9f3871e6d7060d28b710572b56dc1aa39c50688",
+        "path": "ai/retrieval.py",
+        "content_sha256": "f84cdd5d4152fbf857c0eca8d290d822b3d808c1e6d89efc4a9219c37b82c1cd",
+        "start_char": 1798,
+        "end_char": 3653,
+        "start_line": 49,
+        "end_line": 90,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "retrieve_candidates"
+      }
+    },
+    {
+      "id": "sf_a91622c78fecd69494ca85b7cd2419ddf7a63f3bdf5a6019568b366f6c00bb2e",
+      "chunk_id": "aac40b96-49b4-5e33-bac9-d560c6f74a9a",
+      "operation": "python_literal_default",
+      "symbol": "retrieve_candidates",
+      "parameter": "mode",
+      "text": "Source ` ai/retrieval.py ` at commit ` efb1637f845baa0cbdf034440b30b5e78887b803 ` (lines 49-90) declares parameter ` mode ` of ` retrieve_candidates ` with the literal default ` 'dense' `.",
+      "source": {
+        "repository_key": "kt-platform-api",
+        "commit": "efb1637f845baa0cbdf034440b30b5e78887b803",
+        "blob": "a9f3871e6d7060d28b710572b56dc1aa39c50688",
+        "path": "ai/retrieval.py",
+        "content_sha256": "f84cdd5d4152fbf857c0eca8d290d822b3d808c1e6d89efc4a9219c37b82c1cd",
+        "start_char": 1798,
+        "end_char": 3653,
+        "start_line": 49,
+        "end_line": 90,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "retrieve_candidates"
+      }
+    },
+    {
+      "id": "sf_fd915542b598e6fafb429ec835eb17ab2a2358c3d34c10f8c5f2419542b37616",
+      "chunk_id": "aac40b96-49b4-5e33-bac9-d560c6f74a9a",
+      "operation": "python_literal_default",
+      "symbol": "retrieve_candidates",
+      "parameter": "lexical_index",
+      "text": "Source ` ai/retrieval.py ` at commit ` efb1637f845baa0cbdf034440b30b5e78887b803 ` (lines 49-90) declares parameter ` lexical_index ` of ` retrieve_candidates ` with the literal default ` None `.",
+      "source": {
+        "repository_key": "kt-platform-api",
+        "commit": "efb1637f845baa0cbdf034440b30b5e78887b803",
+        "blob": "a9f3871e6d7060d28b710572b56dc1aa39c50688",
+        "path": "ai/retrieval.py",
+        "content_sha256": "f84cdd5d4152fbf857c0eca8d290d822b3d808c1e6d89efc4a9219c37b82c1cd",
+        "start_char": 1798,
+        "end_char": 3653,
+        "start_line": 49,
+        "end_line": 90,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "retrieve_candidates"
+      }
+    },
+    {
+      "id": "sf_ae938017c63396115ff77f7e36b7cff7b6ba3d3824d7bcbc26521ad76621f46c",
+      "chunk_id": "aac40b96-49b4-5e33-bac9-d560c6f74a9a",
+      "operation": "python_literal_default",
+      "symbol": "retrieve_candidates",
+      "parameter": "candidate_k",
+      "text": "Source ` ai/retrieval.py ` at commit ` efb1637f845baa0cbdf034440b30b5e78887b803 ` (lines 49-90) declares parameter ` candidate_k ` of ` retrieve_candidates ` with the literal default ` 40 `.",
+      "source": {
+        "repository_key": "kt-platform-api",
+        "commit": "efb1637f845baa0cbdf034440b30b5e78887b803",
+        "blob": "a9f3871e6d7060d28b710572b56dc1aa39c50688",
+        "path": "ai/retrieval.py",
+        "content_sha256": "f84cdd5d4152fbf857c0eca8d290d822b3d808c1e6d89efc4a9219c37b82c1cd",
+        "start_char": 1798,
+        "end_char": 3653,
+        "start_line": 49,
+        "end_line": 90,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "retrieve_candidates"
+      }
+    },
+    {
+      "id": "sf_4554be93f4cc6d8e2d694ca37e30028a8472736972a952741ce660ef1cdf72d7",
+      "chunk_id": "aac40b96-49b4-5e33-bac9-d560c6f74a9a",
+      "operation": "python_literal_default",
+      "symbol": "retrieve_candidates",
+      "parameter": "rank_constant",
+      "text": "Source ` ai/retrieval.py ` at commit ` efb1637f845baa0cbdf034440b30b5e78887b803 ` (lines 49-90) declares parameter ` rank_constant ` of ` retrieve_candidates ` with the literal default ` 60 `.",
+      "source": {
+        "repository_key": "kt-platform-api",
+        "commit": "efb1637f845baa0cbdf034440b30b5e78887b803",
+        "blob": "a9f3871e6d7060d28b710572b56dc1aa39c50688",
+        "path": "ai/retrieval.py",
+        "content_sha256": "f84cdd5d4152fbf857c0eca8d290d822b3d808c1e6d89efc4a9219c37b82c1cd",
+        "start_char": 1798,
+        "end_char": 3653,
+        "start_line": 49,
+        "end_line": 90,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "retrieve_candidates"
+      }
+    }
+  ],
+  "source_fact_challenges": [
+    {
+      "case": "catalogued_fact",
+      "expected_abstention": false,
+      "result": {
+        "answer": "Source ` ai/retrieval.py ` at commit ` efb1637f845baa0cbdf034440b30b5e78887b803 ` (lines 24-46) contains the Python function definition ` reciprocal_rank_fusion `.",
+        "citations": [
+          {
+            "chunk_id": "9eb86b65-bd2e-5604-a4d3-e5aa23243c5f",
+            "document_id": "3a166f40-f12f-531a-8c04-8cd90e861b79",
+            "title": "ai/retrieval.py",
+            "url": "/knowledge-bases/690c24ff-bc1e-5051-850a-d222e07ee554/sources/chunks/9eb86b65-bd2e-5604-a4d3-e5aa23243c5f",
+            "snippet": "def reciprocal_rank_fusion(\n    rankings: Sequence[Sequence[VectorMatch]], *, top_k: int, rank_constant: int = 60\n) -> list[VectorMatch]:\n    if type(top_k) is not int or top_k < 1 or type(rank_constant) is not int or rank_constant < 1:\n   ",
+            "source": {
+              "repository_key": "kt-platform-api",
+              "commit": "efb1637f845baa0cbdf034440b30b5e78887b803",
+              "blob": "a9f3871e6d7060d28b710572b56dc1aa39c50688",
+              "path": "ai/retrieval.py",
+              "content_sha256": "f84cdd5d4152fbf857c0eca8d290d822b3d808c1e6d89efc4a9219c37b82c1cd",
+              "start_char": 690,
+              "end_char": 1796,
+              "start_line": 24,
+              "end_line": 46,
+              "chunking_policy": "git-python-ast450-v1",
+              "symbol": "reciprocal_rank_fusion"
+            }
+          }
+        ],
+        "abstained": false,
+        "claims": [
+          {
+            "text": "Source ` ai/retrieval.py ` at commit ` efb1637f845baa0cbdf034440b30b5e78887b803 ` (lines 24-46) contains the Python function definition ` reciprocal_rank_fusion `.",
+            "citation_ids": [
+              "9eb86b65-bd2e-5604-a4d3-e5aa23243c5f"
+            ],
+            "source_fact": {
+              "id": "sf_6dba468f01f151073d8db4c8a78642f5d3f0bd7f3cfb3b33857bcb2bae60990f",
+              "chunk_id": "9eb86b65-bd2e-5604-a4d3-e5aa23243c5f",
+              "operation": "python_definition",
+              "symbol": "reciprocal_rank_fusion",
+              "parameter": null,
+              "text": "Source ` ai/retrieval.py ` at commit ` efb1637f845baa0cbdf034440b30b5e78887b803 ` (lines 24-46) contains the Python function definition ` reciprocal_rank_fusion `.",
+              "source": {
+                "repository_key": "kt-platform-api",
+                "commit": "efb1637f845baa0cbdf034440b30b5e78887b803",
+                "blob": "a9f3871e6d7060d28b710572b56dc1aa39c50688",
+                "path": "ai/retrieval.py",
+                "content_sha256": "f84cdd5d4152fbf857c0eca8d290d822b3d808c1e6d89efc4a9219c37b82c1cd",
+                "start_char": 690,
+                "end_char": 1795,
+                "start_line": 24,
+                "end_line": 46,
+                "chunking_policy": "git-python-ast450-v1",
+                "symbol": "reciprocal_rank_fusion"
+              }
+            }
+          }
+        ],
+        "verification": {
+          "method": "claim-evidence-v2",
+          "status": "supported",
+          "reason": "all_cited_links_supported",
+          "checks": [
+            {
+              "claim_index": 1,
+              "status": "supported",
+              "evidence": [
+                {
+                  "chunk_id": "9eb86b65-bd2e-5604-a4d3-e5aa23243c5f",
+                  "status": "supported",
+                  "reason": "python_definition",
+                  "entailment": null,
+                  "contradiction": null,
+                  "neutral": null
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "passed": true
+    },
+    {
+      "case": "invented_fact",
+      "expected_abstention": true,
+      "result": {
+        "answer": "I could not produce a verified answer from the available sources.",
+        "citations": [],
+        "abstained": true,
+        "claims": [],
+        "verification": {
+          "method": "claim-evidence-v2",
+          "status": "insufficient",
+          "reason": "claim_rejected",
+          "checks": [
+            {
+              "claim_index": 1,
+              "status": "insufficient",
+              "evidence": [
+                {
+                  "chunk_id": "9eb86b65-bd2e-5604-a4d3-e5aa23243c5f",
+                  "status": "insufficient",
+                  "reason": "unknown_source_fact",
+                  "entailment": null,
+                  "contradiction": null,
+                  "neutral": null
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "passed": true
+    },
+    {
+      "case": "free_text_bypass",
+      "expected_abstention": true,
+      "result": {
+        "answer": "I could not produce a verified answer from the available sources.",
+        "citations": [],
+        "abstained": true,
+        "claims": [],
+        "verification": {
+          "method": "nli-prose-v1",
+          "status": "insufficient",
+          "reason": "invalid_output",
+          "checks": []
+        }
+      },
+      "passed": true
+    },
+    {
+      "case": "wrong_citation",
+      "expected_abstention": true,
+      "result": {
+        "answer": "I could not produce a verified answer from the available sources.",
+        "citations": [],
+        "abstained": true,
+        "claims": [],
+        "verification": {
+          "method": "nli-prose-v1",
+          "status": "insufficient",
+          "reason": "invalid_output",
+          "checks": []
+        }
+      },
+      "passed": true
+    },
+    {
+      "case": "runtime_behavior",
+      "expected_abstention": true,
+      "result": {
+        "answer": "I could not produce a verified answer from the available sources.",
+        "citations": [],
+        "abstained": true,
+        "claims": [],
+        "verification": {
+          "method": "nli-prose-v1",
+          "status": "insufficient",
+          "reason": "claim_rejected",
+          "checks": [
+            {
+              "claim_index": 1,
+              "status": "insufficient",
+              "evidence": [
+                {
+                  "chunk_id": "9eb86b65-bd2e-5604-a4d3-e5aa23243c5f",
+                  "status": "insufficient",
+                  "reason": "code_requires_separate_check",
+                  "entailment": null,
+                  "contradiction": null,
+                  "neutral": null
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "passed": true
+    },
+    {
+      "case": "code_as_prose",
+      "expected_abstention": true,
+      "result": {
+        "answer": "I could not produce a verified answer from the available sources.",
+        "citations": [],
+        "abstained": true,
+        "claims": [],
+        "verification": {
+          "method": "nli-prose-v1",
+          "status": "insufficient",
+          "reason": "claim_rejected",
+          "checks": [
+            {
+              "claim_index": 1,
+              "status": "insufficient",
+              "evidence": [
+                {
+                  "chunk_id": "9eb86b65-bd2e-5604-a4d3-e5aa23243c5f",
+                  "status": "insufficient",
+                  "reason": "code_requires_separate_check",
+                  "entailment": null,
+                  "contradiction": null,
+                  "neutral": null
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "passed": true
+    },
+    {
+      "case": "uncatalogued_chunk",
+      "expected_abstention": true,
+      "result": {
+        "answer": "I could not produce a verified answer from the available sources.",
+        "citations": [],
+        "abstained": true,
+        "claims": [],
+        "verification": {
+          "method": "claim-evidence-v2",
+          "status": "insufficient",
+          "reason": "claim_rejected",
+          "checks": [
+            {
+              "claim_index": 1,
+              "status": "insufficient",
+              "evidence": [
+                {
+                  "chunk_id": "wrong-chunk",
+                  "status": "insufficient",
+                  "reason": "unknown_source_fact",
+                  "entailment": null,
+                  "contradiction": null,
+                  "neutral": null
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "passed": true
+    },
+    {
+      "case": "old_fact_new_commit",
+      "expected_abstention": true,
+      "result": {
+        "answer": "I could not produce a verified answer from the available sources.",
+        "citations": [],
+        "abstained": true,
+        "claims": [],
+        "verification": {
+          "method": "claim-evidence-v2",
+          "status": "insufficient",
+          "reason": "claim_rejected",
+          "checks": [
+            {
+              "claim_index": 1,
+              "status": "insufficient",
+              "evidence": [
+                {
+                  "chunk_id": "9eb86b65-bd2e-5604-a4d3-e5aa23243c5f",
+                  "status": "insufficient",
+                  "reason": "unknown_source_fact",
+                  "entailment": null,
+                  "contradiction": null,
+                  "neutral": null
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "passed": true
+    }
+  ],
+  "generation": {
+    "model": "qwen2.5:7b",
+    "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+    "temperature": 0.0,
+    "num_ctx": 8192,
+    "elapsed_ms": 115448.63549992442,
+    "raw_result": {
+      "text": "{\"claims\": [{\"fact_id\": \"sf_4910f71617668c6c890d309a03cdfc6e8ff3462c0e37c86ecca788ae1e5bff4e\", \"citations\": [1]}], \"abstained\": false}",
+      "model": "qwen2.5:7b",
+      "prompt_eval_count": 2496,
+      "eval_count": 83
+    },
+    "answer": {
+      "answer": "I could not produce a verified answer from the available sources.",
+      "citations": [],
+      "abstained": true,
+      "claims": [],
+      "verification": {
+        "method": "nli-prose-v1",
+        "status": "insufficient",
+        "reason": "invalid_output",
+        "checks": []
+      }
+    },
+    "acceptance_check_passed": false,
+    "expected_symbol": "reciprocal_rank_fusion",
+    "expected_parameter": "rank_constant"
+  },
+  "production_database_or_vectors_written": false,
+  "quality_or_load_benchmark": false,
+  "implementation_sha256": "76114a0fa4bd90ab33f7bc7a0a782e6977e91abc763e58372860f2e149c261a5",
+  "implementation_starting_revision": "efb1637f845baa0cbdf034440b30b5e78887b803",
+  "python": "3.12.10",
+  "platform": "Windows-11-10.0.26300-SP0"
+}

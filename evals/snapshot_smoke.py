@@ -1,6 +1,6 @@
 """Real Git -> isolated SQLite -> configured embeddings -> live retrieval -> original source.
 
-No production DB/vector writes and no answer generation. This is a functional
+No production DB/vector writes. Answer generation is optional. This is a functional
 smoke report, not a retrieval-quality benchmark or a PostgreSQL deployment test.
 uv run python -m evals.snapshot_smoke --output snapshot-smoke.json
 """
@@ -13,7 +13,7 @@ import json
 import platform
 import sys
 import uuid
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter
@@ -24,7 +24,10 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
 from ai.code_chunking import AST_POLICY, WORD_POLICY
-from ai.rag import retrieve
+from ai.nli import NliPair, NliScores
+from ai.providers import get_llm
+from ai.rag import ContextChunk, generate_grounded_answer, retrieve
+from ai.verification import verify_claims
 from config import get_settings
 from config.settings import Settings
 from core.provenance import verified_sources
@@ -33,8 +36,68 @@ from core.repository_snapshot import capture_repository
 from data.db import Base
 from data.models import KnowledgeBase, Source, Workspace
 from evals.embedding_models import PROFILES
+from evals.recording import RecordingLLM
 from evals.retrieval import _digest, _git_output
 from vector.client import InMemoryVectorStore
+
+
+class NoNli:
+    def score(self, pairs: list[NliPair]) -> list[NliScores | None]:
+        raise AssertionError("static source facts must not use NLI scores")
+
+
+def source_fact_challenges(context: list[ContextChunk]) -> list[dict[str, object]]:
+    positions = [(i, f) for i, c in enumerate(context, 1) for f in c.source_facts]
+    if not positions:
+        raise ValueError("no complete definitions fit in retrieved evidence")
+    position, fact = positions[0]
+    chunk = context[position - 1]
+    assert chunk.source is not None
+    good = {"kind": "source_fact", "fact_id": fact.id, "citations": [position]}
+    samples = [
+        ("catalogued_fact", good, context, False),
+        ("invented_fact", {**good, "fact_id": "sf_" + "0" * 64}, context, True),
+        ("free_text_bypass", {**good, "text": "It never fails."}, context, True),
+        ("wrong_citation", {**good, "citations": [len(context) + 1]}, context, True),
+        (
+            "runtime_behavior",
+            {"kind": "code_behavior", "text": "It never fails.", "citations": [position]},
+            context,
+            True,
+        ),
+        (
+            "code_as_prose",
+            {"kind": "prose", "text": "It never fails.", "citations": [position]},
+            context,
+            True,
+        ),
+        (
+            "uncatalogued_chunk",
+            {**good, "citations": [1]},
+            [replace(chunk, chunk_id="wrong-chunk", source_facts=())],
+            True,
+        ),
+        (
+            "old_fact_new_commit",
+            {**good, "citations": [1]},
+            [replace(chunk, source=chunk.source.model_copy(update={"commit": "0" * 40}))],
+            True,
+        ),
+    ]
+    rows = []
+    for name, candidate, evidence, expected_abstention in samples:
+        raw = json.dumps({"claims": [candidate], "abstained": False})
+        answer = verify_claims(raw, evidence, NoNli())
+        rows.append(
+            {
+                "case": name,
+                "expected_abstention": expected_abstention,
+                "result": answer.model_dump(),
+                "passed": answer.abstained == expected_abstention
+                and (expected_abstention or answer.answer == fact.text),
+            }
+        )
+    return rows
 
 
 def implementation_hash(root: Path) -> str:
@@ -67,11 +130,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--revision", default="HEAD")
     parser.add_argument("--include", action="append")
     parser.add_argument("--chunking-policy", choices=[WORD_POLICY, AST_POLICY], default=WORD_POLICY)
+    parser.add_argument("--source-facts", action="store_true")
+    parser.add_argument(
+        "--generate", action="store_true", help="requires --source-facts; runs local LLM"
+    )
+    parser.add_argument("--expect-source-symbol")
+    parser.add_argument("--expect-source-parameter")
     parser.add_argument(
         "--question", default="What default word-window size and overlap are configured?"
     )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.generate and not args.source_facts:
+        parser.error("--generate requires --source-facts")
+    if (args.expect_source_symbol or args.expect_source_parameter) and not args.generate:
+        parser.error("expected facts require --generate")
     root = Path(__file__).resolve().parents[1]
     try:
         measured_code = implementation_hash(root)
@@ -132,6 +205,7 @@ def main(argv: list[str] | None = None) -> int:
                     search_context_enabled=False,
                     parent_expansion_enabled=False,
                     context_budget_enabled=False,
+                    verification_enabled=args.source_facts,
                 )
                 with (
                     patch("ai.rag.get_embedder", return_value=embedder),
@@ -168,6 +242,64 @@ def main(argv: list[str] | None = None) -> int:
                         or not evidence.is_current
                     ):
                         raise ValueError("resolved source differs from captured Git evidence")
+                context = [
+                    ContextChunk(
+                        chunk_id=str(c.chunk_id),
+                        document_id=str(c.document_id),
+                        text=c.text,
+                        title=c.title,
+                        url=c.url,
+                        source=c.source,
+                        source_facts=c.source_facts,
+                    )
+                    for c in retrieved
+                ]
+                challenges = source_fact_challenges(context) if args.source_facts else []
+                generation = None
+                if args.generate:
+                    base_settings = get_settings()
+                    model_digest = _digest(base_settings.ollama_base_url, base_settings.llm_model)
+                    recorder = RecordingLLM(get_llm())
+                    print("Generating from the committed-source catalogue...", flush=True)
+                    started = perf_counter()
+                    with (
+                        patch("ai.rag.get_settings", return_value=settings),
+                        patch("ai.rag.get_llm", return_value=recorder),
+                    ):
+                        answer = generate_grounded_answer(args.question, context)
+                    if model_digest != _digest(
+                        base_settings.ollama_base_url, base_settings.llm_model
+                    ):
+                        raise ValueError("generation artifact changed during source-fact smoke")
+                    selected = [c.source_fact for c in answer.claims if c.source_fact is not None]
+                    accepted = (
+                        not answer.abstained
+                        and bool(selected)
+                        and all(
+                            f.source.commit == manifest.commit
+                            and (
+                                args.expect_source_symbol is None
+                                or f.symbol == args.expect_source_symbol
+                            )
+                            and (
+                                args.expect_source_parameter is None
+                                or f.parameter == args.expect_source_parameter
+                            )
+                            for f in selected
+                        )
+                    )
+                    generation = {
+                        "model": base_settings.llm_model,
+                        "digest": model_digest,
+                        "temperature": 0.0,
+                        "num_ctx": base_settings.llm_num_ctx,
+                        "elapsed_ms": (perf_counter() - started) * 1000,
+                        "raw_result": recorder.last.model_dump() if recorder.last else None,
+                        "answer": answer.model_dump(),
+                        "acceptance_check_passed": accepted,
+                        "expected_symbol": args.expect_source_symbol,
+                        "expected_parameter": args.expect_source_parameter,
+                    }
                 payload = {
                     "schema_version": 1,
                     "generated_at": datetime.now(UTC).isoformat(),
@@ -190,7 +322,10 @@ def main(argv: list[str] | None = None) -> int:
                     "evidence": [e.model_dump() for e in resolved.values()],
                     "storage": "isolated SQLite with JSON-compatible DDL + exact cosine vectors",
                     "live_retrieval_adapter_exercised": True,
-                    "answer_generation_run": False,
+                    "answer_generation_run": args.generate,
+                    "source_facts": [f.model_dump() for c in retrieved for f in c.source_facts],
+                    "source_fact_challenges": challenges,
+                    "generation": generation,
                     "production_database_or_vectors_written": False,
                     "quality_or_load_benchmark": False,
                     "implementation_sha256": measured_code,
@@ -208,7 +343,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Snapshot smoke failed: {type(exc).__name__}", file=sys.stderr)
         return 2
     print(f"Saved {args.output}")
-    return 0
+    return (
+        0
+        if all(r["passed"] for r in challenges)
+        and (generation is None or generation["acceptance_check_passed"])
+        else 1
+    )
 
 
 if __name__ == "__main__":
