@@ -93,6 +93,8 @@ The [Python AST lesson](docs/engineering/09-python-ast-chunking.md) adds version
 chunks and semantic parents, with a measured regression that keeps word windows as the default.
 The [claim-verification lesson](docs/engineering/10-claim-verification.md) adds optional
 claim-to-citation NLI, threshold calibration, explicit abstention, and code-check boundaries.
+The [source-fact lesson](docs/engineering/11-python-source-facts.md) adds bounded Python
+definition/default checks and server-rendered, revision-linked syntax claims.
 The roadmap distinguishes implemented behavior from planned capabilities and measured results.
 
 ## Tech stack

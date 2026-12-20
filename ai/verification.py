@@ -29,14 +29,15 @@ if TYPE_CHECKING:
     from ai.rag import ContextChunk
 
 CLAIM_PROMPT = (
-    "\nFor this request, replace the earlier output shape with exactly this JSON shape:\n"
-    '{"claims": [{"text": string, "citations": number[], '
-    '"kind": "prose" | "code_behavior"}], "abstained": boolean}\n'
-    'A claim may instead be exactly {"kind": "source_fact", "fact_id": string, '
-    '"citations": [number]}. Select its fact_id and single citation number from the '
-    "server source-fact catalogue. Do not write a text field for a source_fact. "
-    "Use source_fact for definition locations or literal parameter defaults. "
-    "A source fact describes syntax at one commit, never execution or runtime binding.\n"
+    '\nReturn exactly {"claims": [claim objects], "abstained": boolean}.\n'
+    "Every claim object MUST have a kind field and match exactly one of these shapes:\n"
+    '1. {"kind": "source_fact", "fact_id": string, "citations": [number]}\n'
+    '2. {"kind": "prose", "text": string, "citations": number[]}\n'
+    '3. {"kind": "code_behavior", "text": string, "citations": number[]}\n'
+    "For a definition location or literal parameter default, copy the complete claim object "
+    "from the matching server source-fact catalogue entry, including kind, fact_id, and "
+    "citations. Do not add a text field. A source fact describes syntax at one commit, "
+    "never execution or runtime binding. Do not invent catalogue IDs.\n"
     "Write at most 8 short, atomic factual claims, each with 1 to 4 passage numbers. "
     "Every claim must be directly supported by EACH of its cited passages independently. "
     "Do not add an answer field, headings, or uncited commentary. Mark statements about "

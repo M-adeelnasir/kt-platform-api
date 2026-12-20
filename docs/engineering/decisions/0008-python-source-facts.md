@@ -33,6 +33,16 @@ All eight deterministic challenges pass. Initial Qwen generation omits the requi
 `kind`, and the strict parser abstains. The generation acceptance check fails; preserve this
 run while improving prompt clarity, without inferring missing discriminants in the parser.
 
+Follow-up: the [single-schema rerun](../results/2026-12-20-source-facts-smoke-single-schema.json) uses one
+explicit output contract and complete copyable claim objects. It passes generation acceptance
+and all eight contract checks; the required discriminant remains strict. The chosen fact is
+the literal `rank_constant=60` declaration at lines 24-46 of the same captured revision.
+Its 108.83-second CPU generation time is still unsuitable for assuming interactive readiness.
+The [initial prose regression](../results/2026-12-20-source-facts-prose-regression-initial.json)
+catches an invented fact ID for prose when no catalogue exists. Validation withholds that
+answer; the uncovered question still abstains. Prompt variants need to depend on catalogue
+availability. These small examples do not establish answer quality or change the disabled default.
+
 Parsing is bounded to 200 KB/10,000 nodes/256 definitions per file and eight class nesting
 levels. Requests admit at most eight parsed Python documents, 32 source chunks, 32 catalogue
 facts, and 12,288 bytes of catalogue JSON. Parser-unavailable files produce no facts;

@@ -304,3 +304,38 @@ All 301 tests, Ruff, and mypy (123 files) pass. See
 [ADR 0007](../decisions/0007-claim-evidence-verification.md) and
 [Lesson 10](../10-claim-verification.md) for reproduction, contracts, error analysis, code
 boundaries, independent label review, and remaining enablement gates.
+
+## Server-derived Python source facts — 2026-12-20
+
+The [initial run](2026-12-20-source-facts-smoke-initial.json) and
+[single-schema rerun](2026-12-20-source-facts-smoke-single-schema.json) capture committed `ai/retrieval.py`
+at `efb1637`, publish with actual Nomic embeddings to isolated storage, and exercise live
+hybrid retrieval plus current-source catalogue construction. Eight deterministic contract
+checks pass in each: a genuine fact is accepted; forged IDs, extra assertions, wrong
+citations, behavior claims, prose-on-code claims, uncatalogued chunks, and changed commits
+are withheld. These are functional contract checks, not held-out quality measurements.
+
+Actual Qwen generation initially selects the correct default fact but omits the required
+`kind`. The parser rejects the malformed claim and abstains. Implementation `bec890c`
+preserves that failure. The prompt correction supplies one explicit contract and complete
+copyable claim objects; it does not infer a missing `kind` or weaken source checks.
+
+The rerun passes generation acceptance: `reciprocal_rank_fusion` declares the scalar literal
+default `rank_constant=60` at lines 24-46, with full commit/blob/path/character provenance.
+Both runs use the same source revision, question, expected fact, Nomic digest, and Qwen digest.
+The source catalogue has eight entries. Rerun publication/retrieval/source lookup are
+3549.62/115.95/7.35 ms. CPU generation plus verification is **108.83 seconds**, versus
+115.45 seconds initially. These single-run timings are not p50/p95 or a controlled latency
+improvement; cache state is uncontrolled and the prompts differ.
+
+The [initial prose regression](2026-12-20-source-facts-prose-regression-initial.json) separately
+checks real generation/NLI for the stated retry limit and uncovered backup policy after
+the prompt change. It exposes an invented fact ID when no catalogue exists, which validation
+rejects; the uncovered question still abstains. Reports identify the measured implementation. The older failure report
+intentionally identifies its earlier implementation. No production DB/vector writes occur.
+
+All 322 tests, Ruff, and mypy (127 files) pass. Verification and AST publication defaults
+stay unchanged: verification off, word publication default. These syntax checks establish
+neither runtime behavior nor complete question answering. See
+[ADR 0008](../decisions/0008-python-source-facts.md) and
+[Lesson 11](../11-python-source-facts.md) for reproduction and remaining gates.

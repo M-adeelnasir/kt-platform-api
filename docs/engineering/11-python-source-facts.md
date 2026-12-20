@@ -119,17 +119,34 @@ source catalogue. Eight deterministic contract challenges check a valid selectio
 ID, extra assertion, wrong citation, behavior claim, prose-on-code claim, uncatalogued chunk,
 and changed commit. These are functional checks, not a held-out quality benchmark.
 
-All eight contract challenges passed. In the first generation run, Qwen selected a catalogue
-ID but omitted the required `kind` field. The strict parser returned `invalid_output` and
+All eight contract challenges passed. In the first generation run, Qwen selected the correct
+literal-default ID but omitted the required `kind` field. The strict parser returned `invalid_output` and
 abstained, so the functional generation acceptance check failed. This initial failure is
-preserved. The prompt needs a clearer single schema and complete copyable claim objects;
-the parser must continue requiring the discriminant.
+preserved in implementation commit `bec890c`. The follow-up gives generation one explicit
+output contract and complete copyable claim objects in the catalogue. It retains the strict
+required `kind` field and a regression guard for the observed failure.
+
+The [single-schema rerun](results/2026-12-20-source-facts-smoke-single-schema.json) passes generation acceptance and
+all eight contract checks on the same captured revision, source, question, expected fact,
+Nomic digest, and Qwen digest. It selects `rank_constant=60` in the declaration at lines
+24-46. Publication takes 3,549.62 ms, live retrieval including catalogue construction
+115.95 ms, and source lookup 7.35 ms. Generation plus verification takes **108.83 seconds**
+on CPU, versus 115.45 seconds in the initial run. These are individual functional timings,
+not a latency comparison or distribution; the prompts differ and cache state is uncontrolled.
+The successful copy does not establish model reliability or justify default enablement.
 
 The same runner optionally asks the real local Qwen model to select the literal-default
 fact for `reciprocal_rank_fusion.rank_constant`. Inspect the saved acceptance flag, exact
 selected fact, model digest, original source, raw model output, and timings. This single
 question cannot establish relevance, recall, or generated-answer quality. No reserved
 developer retrieval questions run, and no application DB/vector state is modified.
+
+The [initial prose regression](results/2026-12-20-source-facts-prose-regression-initial.json) separately
+checks the revised prompt through real generation/NLI on a stated retry limit and an uncovered
+backup policy. It catches another availability error: with no catalogue, the model invents
+a fact ID for the supported prose claim, which is rejected; the uncovered question still
+abstains. The follow-up must expose source-fact variants only when a catalogue exists.
+Full automated validation remains 322 passing tests, Ruff, and mypy over 127 source files.
 
 ```powershell
 uv run python -m evals.snapshot_smoke --revision efb1637 `

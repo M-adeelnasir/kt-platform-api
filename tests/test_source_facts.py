@@ -178,6 +178,10 @@ def test_forged_ids_extra_assertions_and_wrong_citation_do_not_pass() -> None:
         (claim(fact.id, citations=[1, 2]), [ctx, other]),
         (claim(fact.id), [other, ctx]),
         (claim(fact.id), [replace(ctx, source=None)]),
+        (
+            json.dumps({"claims": [{"fact_id": fact.id, "citations": [1]}], "abstained": False}),
+            [ctx],
+        ),
     ]:
         result = verify_claims(raw, chunks, provider)
         assert result.abstained and result.claims == [] and result.citations == []
@@ -211,6 +215,14 @@ def test_prompt_exposes_catalogue_and_enforces_budget_before_model_calls(
     monkeypatch.setattr("ai.rag.get_llm", lambda: llm)
     assert not generate_grounded_answer("Where is f defined?", [ctx]).abstained
     assert fact.id in llm.generate.call_args.args[0][1].content
+    system, user = llm.generate.call_args.args[0]
+    assert '"answer": string' not in system.content
+    catalogue = json.loads(
+        user.content.split("Server source-fact catalogue (syntax only):\n")[1].split(
+            "\n\nQuestion:"
+        )[0]
+    )
+    assert catalogue[0]["claim"] == {"kind": "source_fact", "fact_id": fact.id, "citations": [1]}
     provider.score.assert_not_called()
     llm.reset_mock()
     with pytest.raises(RetrievalCapacityError, match="catalogue"):

@@ -250,10 +250,23 @@ inventing a universal target or summing unrelated metrics into a single winner s
   multi-source/compound/conflicting/adversarial claims, full-answer and load evaluation,
   durable assessments, and separate source/code checks. NLI is not an execution proof.
 
-Next implementation: bounded source/symbol checks for code claims, followed by independent
-claim labels and full-answer evaluation. AST promotion stays gated on a separately measured
+- [x] Add bounded current-source catalogues for Python definitions and literal parameter
+  defaults, exact source spans, typed fact IDs, and server-rendered code syntax claims.
+- [x] Check both chunk policies, Unicode/default alignment, parser/catalogue limits,
+  wrong IDs/citations, stale revisions, and workspace/KB scoping; 322 tests, Ruff,
+  and mypy (127 files) pass. See [Lesson 11](11-python-source-facts.md).
+- [x] Preserve a real Git/Nomic/retrieval/Qwen smoke with eight passing contract checks
+  and an initial schema failure; use that evidence to simplify the prompt while retaining
+  strict required claim fields. The same-source rerun passes, with 108.83-second CPU
+  generation latency. See [ADR 0008](decisions/0008-python-source-facts.md).
+- [ ] Source-fact teach-back, independent real labels, binding/import/constant resolution,
+  semantic behavior/execution checks, durable assessments, and complete-answer/load gates.
+
+Next implementation: bounded embedding caching and stage timing for milestone 8. Independent
+claim labels and full-answer evaluation stay open. AST promotion stays gated on a separately measured
 context/selection improvement; source provenance alone is not entailment. The
-[claim lesson](10-claim-verification.md), [AST lesson](09-python-ast-chunking.md),
+[source-fact lesson](11-python-source-facts.md), [claim lesson](10-claim-verification.md),
+[AST lesson](09-python-ast-chunking.md),
 [provenance lesson](08-versioned-source-provenance.md),
 [structured-context lesson](07-structured-context.md),
 [reranking lesson](06-cross-encoder-reranking.md),

@@ -49,13 +49,16 @@ logger = logging.getLogger(__name__)
 
 TOP_K = 8
 
-_SYSTEM_PROMPT = (
+_GROUNDING_PROMPT = (
     "You are a knowledge-transfer assistant. Answer the user's question USING ONLY the "
     "numbered context passages provided. Do not use any outside or prior knowledge.\n"
     "- If the context does not contain enough information to answer, you MUST abstain.\n"
     "- Cite the passages you used by their numbers.\n"
     "- Attribute authorship, ownership, and contributions only when a passage explicitly "
     "supports the attribution. Access to an account is not proof of authorship or ownership.\n"
+)
+
+_LEGACY_OUTPUT_PROMPT = (
     "Respond with a JSON object of exactly this shape:\n"
     '{"answer": string, "citations": number[], "abstained": boolean}\n'
     'When abstaining, set "abstained" true, "citations" to [], and let "answer" briefly say '
@@ -303,7 +306,7 @@ def _build_context(chunks: list[ContextChunk], *, source_facts: bool = False) ->
     )
     if source_facts:
         facts = [
-            {"fact_id": f.id, "text": f.text, "citations": [i]}
+            {"claim": {"kind": "source_fact", "fact_id": f.id, "citations": [i]}, "text": f.text}
             for i, chunk in enumerate(chunks, 1)
             for f in chunk.source_facts
         ]
@@ -315,8 +318,8 @@ def _build_context(chunks: list[ContextChunk], *, source_facts: bool = False) ->
     return context
 
 
-def _system_prompt(subject: str | None) -> str:
-    prompt = _SYSTEM_PROMPT
+def _system_prompt(subject: str | None, *, verification: bool = False) -> str:
+    prompt = _GROUNDING_PROMPT + (CLAIM_PROMPT if verification else _LEGACY_OUTPUT_PROMPT)
     if subject:
         prompt += (
             f"\n\nThis knowledge base concerns {subject}. Sources collected from their "
@@ -349,7 +352,7 @@ def generate_grounded_answer(
     messages = [
         LLMMessage(
             role="system",
-            content=_system_prompt(subject) + (CLAIM_PROMPT if verifier is not None else ""),
+            content=_system_prompt(subject, verification=verifier is not None),
         ),
         LLMMessage(
             role="user",

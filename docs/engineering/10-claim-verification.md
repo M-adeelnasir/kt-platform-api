@@ -2,6 +2,10 @@
 
 Implemented: 2026-12-20. This is the first slice of milestone 7, not its completion.
 
+Extension: [Lesson 11](11-python-source-facts.md) now admits a separate server-rendered
+source-fact claim for Python definition locations and scalar literal defaults. The prose
+and behavior limits described here still apply to model-authored claims.
+
 A valid citation ID establishes a reference. A verified Git blob establishes where the
 text came from. Neither establishes that the text supports the claim. This slice adds
 an optional natural language inference (NLI) gate for **cited prose** to the real answer path.
