@@ -257,8 +257,8 @@ inventing a universal target or summing unrelated metrics into a single winner s
   and mypy (127 files) pass. See [Lesson 11](11-python-source-facts.md).
 - [x] Preserve a real Git/Nomic/retrieval/Qwen smoke with eight passing contract checks
   and an initial schema failure; use that evidence to simplify the prompt while retaining
-  strict required claim fields. The same-source rerun passes, with 108.83-second CPU
-  generation latency. See [ADR 0008](decisions/0008-python-source-facts.md).
+  strict required claim fields. Final source and prose reruns pass, with 102.36-second CPU
+  source-generation latency. See [ADR 0008](decisions/0008-python-source-facts.md).
 - [ ] Source-fact teach-back, independent real labels, binding/import/constant resolution,
   semantic behavior/execution checks, durable assessments, and complete-answer/load gates.
 

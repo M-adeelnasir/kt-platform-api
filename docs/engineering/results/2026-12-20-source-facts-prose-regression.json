@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-12-20T12:03:24.261359+00:00",
+  "implementation_sha256": "b235ee9b7105a8fa56d616692e533ae84dac9112eb421f21f8e9631534950638",
+  "git_revision": "740bddd47f9ccc63ca298c7d17faf7f9326f278b",
+  "generation_model": "qwen2.5:7b",
+  "generation_model_digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+  "temperature": 0.0,
+  "num_ctx": 8192,
+  "nli_model": "cross-encoder/nli-deberta-v3-xsmall",
+  "nli_revision": "a150876415327c80daeff35ca6f68f5ed8cf5c24",
+  "policy": {
+    "entailment_threshold": 0.98,
+    "contradiction_threshold": 0.95,
+    "margin": 0.15
+  },
+  "context": [
+    {
+      "chunk_id": "synthetic-handbook-1",
+      "document_id": "synthetic-handbook",
+      "text": "The operations handbook states that the billing retry limit is five attempts.",
+      "title": "Synthetic operations handbook",
+      "url": null,
+      "source": null,
+      "source_facts": []
+    }
+  ],
+  "rows": [
+    {
+      "question": "According to the handbook, what is the billing retry limit?",
+      "expected_abstention": false,
+      "elapsed_ms": 23757.731199730188,
+      "raw_model_result": {
+        "text": "{\"claims\": [{\"kind\": \"prose\", \"text\": \"The billing retry limit is five attempts.\", \"citations\": [1]}], \"abstained\": false}",
+        "model": "qwen2.5:7b",
+        "prompt_eval_count": 277,
+        "eval_count": 38
+      },
+      "answer": {
+        "answer": "The billing retry limit is five attempts.",
+        "citations": [
+          {
+            "chunk_id": "synthetic-handbook-1",
+            "document_id": "synthetic-handbook",
+            "title": "Synthetic operations handbook",
+            "url": null,
+            "snippet": "The operations handbook states that the billing retry limit is five attempts.",
+            "source": null
+          }
+        ],
+        "abstained": false,
+        "claims": [
+          {
+            "text": "The billing retry limit is five attempts.",
+            "citation_ids": [
+              "synthetic-handbook-1"
+            ],
+            "source_fact": null
+          }
+        ],
+        "verification": {
+          "method": "nli-prose-v1",
+          "status": "supported",
+          "reason": "all_cited_links_supported",
+          "checks": [
+            {
+              "claim_index": 1,
+              "status": "supported",
+              "evidence": [
+                {
+                  "chunk_id": "synthetic-handbook-1",
+                  "status": "supported",
+                  "reason": "nli",
+                  "entailment": 0.9811122399198401,
+                  "contradiction": 0.0010876188699772246,
+                  "neutral": 0.017800141210182696
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "acceptance_check_passed": true
+    },
+    {
+      "question": "What is the database backup retention period?",
+      "expected_abstention": true,
+      "elapsed_ms": 1929.0990000590682,
+      "raw_model_result": {
+        "text": "{\"claims\": [], \"abstained\": true}",
+        "model": "qwen2.5:7b",
+        "prompt_eval_count": 273,
+        "eval_count": 12
+      },
+      "answer": {
+        "answer": "I could not produce a verified answer from the available sources.",
+        "citations": [],
+        "abstained": true,
+        "claims": [],
+        "verification": {
+          "method": "nli-prose-v1",
+          "status": "insufficient",
+          "reason": "model_abstained",
+          "checks": []
+        }
+      },
+      "acceptance_check_passed": true
+    }
+  ],
+  "limits": [
+    "two synthetic cases only; not a generated-answer quality estimate",
+    "no retrieval, DB, vector, PostgreSQL, or concurrent-load measurement"
+  ]
+}

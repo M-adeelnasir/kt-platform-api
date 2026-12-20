@@ -334,6 +334,16 @@ the prompt change. It exposes an invented fact ID when no catalogue exists, whic
 rejects; the uncovered question still abstains. Reports identify the measured implementation. The older failure report
 intentionally identifies its earlier implementation. No production DB/vector writes occur.
 
+The final evidence-dependent prompt offers the source-fact variant only with a real server
+catalogue. The [final prose regression](2026-12-20-source-facts-prose-regression.json) passes
+both checks: a supported five-attempt declaration is accepted through actual NLI, and the
+uncovered backup question abstains. The [final source run](2026-12-20-source-facts-smoke.json)
+passes the same source question and eight contract checks with the final implementation:
+publication/retrieval/source lookup are 4040.74/89.76/5.64 ms and generation/verification
+is 102.36 seconds on CPU. Both final reports match the final measured code. Earlier failures and the
+intermediate success retain their own implementation hashes; all reports are developmental
+functional checks. Validation remains strict, including required `kind` and exact fact IDs.
+
 All 322 tests, Ruff, and mypy (127 files) pass. Verification and AST publication defaults
 stay unchanged: verification off, word publication default. These syntax checks establish
 neither runtime behavior nor complete question answering. See

@@ -145,7 +145,19 @@ The [initial prose regression](results/2026-12-20-source-facts-prose-regression-
 checks the revised prompt through real generation/NLI on a stated retry limit and an uncovered
 backup policy. It catches another availability error: with no catalogue, the model invents
 a fact ID for the supported prose claim, which is rejected; the uncovered question still
-abstains. The follow-up must expose source-fact variants only when a catalogue exists.
+abstains. That prompt experiment is preserved in commit `740bddd`.
+
+The final prompt exposes source-fact variants only when a catalogue exists. Without one,
+it offers the prose/behavior contract alone; validation still rejects invented IDs and
+missing required fields. The [final prose regression](results/2026-12-20-source-facts-prose-regression.json)
+passes both acceptance checks: it returns the stated five-attempt limit through real NLI
+and abstains on the uncovered backup policy. The
+[final source run](results/2026-12-20-source-facts-smoke.json) passes the same source question
+and all eight contract checks with this final implementation. It records 4040.74 ms
+publication, 89.76 ms retrieval/catalogue construction, 5.64 ms source lookup, and
+102.36 seconds generation/verification. Both final reports match the final measured code.
+These examples remain development smoke checks, not
+independent evaluation or evidence for enabling the feature by default.
 Full automated validation remains 322 passing tests, Ruff, and mypy over 127 source files.
 
 ```powershell

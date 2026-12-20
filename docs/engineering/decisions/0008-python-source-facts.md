@@ -43,6 +43,15 @@ catches an invented fact ID for prose when no catalogue exists. Validation withh
 answer; the uncovered question still abstains. Prompt variants need to depend on catalogue
 availability. These small examples do not establish answer quality or change the disabled default.
 
+Final correction: only offer the source-fact variant when an actual server catalogue is
+present. Without one, use the prose/behavior contract. The
+[final prose regression](../results/2026-12-20-source-facts-prose-regression.json) now passes
+both supported/uncovered checks; the [final source smoke](../results/2026-12-20-source-facts-smoke.json)
+passes the declaration question and eight contract checks with the final implementation,
+recording 102.36 seconds generation/verification. Source parsing, ID checks,
+required discriminants, and NLI thresholds are unchanged. The prompt experiment and its
+prose failure remain in `740bddd`, alongside the first implementation in `bec890c`.
+
 Parsing is bounded to 200 KB/10,000 nodes/256 definitions per file and eight class nesting
 levels. Requests admit at most eight parsed Python documents, 32 source chunks, 32 catalogue
 facts, and 12,288 bytes of catalogue JSON. Parser-unavailable files produce no facts;

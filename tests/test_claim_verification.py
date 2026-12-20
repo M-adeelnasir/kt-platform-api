@@ -266,6 +266,7 @@ def test_live_generator_uses_claim_prompt_and_gate(monkeypatch: pytest.MonkeyPat
     result = generate_grounded_answer("How many retries?", CONTEXT)
     assert result.abstained
     assert "atomic factual claims" in llm.generate.call_args.args[0][0].content
+    assert "source_fact" not in llm.generate.call_args.args[0][0].content
     assert result.verification is not None and result.verification.status == "contradicted"
 
 

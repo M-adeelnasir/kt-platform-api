@@ -28,7 +28,7 @@ from ai.reranker import RerankingError, rerank_candidates
 from ai.retrieval import RetrievalCapacityError, RetrievalMode, retrieve_candidates
 from ai.source_facts import MAX_CATALOGUE_BYTES, MAX_FACTS
 from ai.types import Citation, GroundedAnswer, LLMMessage, SourceFact, SourceReference
-from ai.verification import CLAIM_PROMPT, VerificationPolicy, verify_claims
+from ai.verification import CLAIM_PROMPT, SOURCE_FACT_PROMPT, VerificationPolicy, verify_claims
 from config import get_settings
 from core.provenance import verified_sources
 from core.source_facts import source_fact_catalogues
@@ -318,8 +318,11 @@ def _build_context(chunks: list[ContextChunk], *, source_facts: bool = False) ->
     return context
 
 
-def _system_prompt(subject: str | None, *, verification: bool = False) -> str:
-    prompt = _GROUNDING_PROMPT + (CLAIM_PROMPT if verification else _LEGACY_OUTPUT_PROMPT)
+def _system_prompt(
+    subject: str | None, *, verification: bool = False, source_facts: bool = False
+) -> str:
+    contract = SOURCE_FACT_PROMPT if source_facts else CLAIM_PROMPT
+    prompt = _GROUNDING_PROMPT + (contract if verification else _LEGACY_OUTPUT_PROMPT)
     if subject:
         prompt += (
             f"\n\nThis knowledge base concerns {subject}. Sources collected from their "
@@ -352,7 +355,11 @@ def generate_grounded_answer(
     messages = [
         LLMMessage(
             role="system",
-            content=_system_prompt(subject, verification=verifier is not None),
+            content=_system_prompt(
+                subject,
+                verification=verifier is not None,
+                source_facts=any(c.source_facts for c in context),
+            ),
         ),
         LLMMessage(
             role="user",
