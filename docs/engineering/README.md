@@ -319,10 +319,27 @@ inventing a universal target or summing unrelated metrics into a single winner s
   independent reference labels/recall, code search, an actual IDE/LLM agent evaluation,
   service/auth/deadline/load gates, and the reference teach-back.
 
-Next implementation: bounded read-only code search with source/path filters and exact
-revision-linked evidence, reusing the measured retrieval components. Independent
+- [x] Add current indexed-Python BM25 search using the existing identifier tokenizer,
+  lexical index, and shared retrieval path; apply source/exact-path/directory filters
+  before capacity checks and ranking. No model is needed for search requests.
+- [x] Return bounded original excerpts, exact source coordinates, scoped source heads,
+  separate scanned/ranked counts, clipping/has-more diagnostics, and incomplete coverage
+  through the API, GET-only CLI, and fifth MCP tool on server version 1.2.0.
+- [x] Validate both policies, deterministic ranking, source/path/current/scope boundaries,
+  capacity/corruption/changed-view failures, Unicode clipping, schema/echo contracts,
+  and API/CLI/MCP parity: 448 tests, Ruff, and mypy (152 files) pass.
+- [x] Record a pinned real Git/Nomic/API/MCP smoke with exact original excerpt equality
+  and path-filter checks. See [Lesson 16](16-bounded-code-search.md),
+  [ADR 0013](decisions/0013-bounded-lexical-code-search.md), and the
+  [search report](results/2026-12-20-code-search-smoke.json).
+- [ ] Complete independent code-search quality labels/comparisons, persistent indexing,
+  pagination, other languages/history, a real agent/IDE demo, teach-back, and service gates.
+
+Next implementation: a controlled ANN recall/quantization study against exact retrieval,
+with recorded quality, p50/p95, resource, and scale limits for Patric's performance request. Independent
 claim labels and full-answer evaluation stay open. AST promotion stays gated on a separately measured
 context/selection improvement; source provenance alone is not entailment. The
+[code-search lesson](16-bounded-code-search.md),
 [import/reference lesson](15-python-import-reference-discovery.md),
 [MCP/workflow lesson](14-mcp-and-resumable-investigations.md),
 [developer-tool lesson](13-read-only-developer-tools.md),

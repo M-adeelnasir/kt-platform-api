@@ -13,6 +13,7 @@ import uuid
 import httpx
 from pydantic import BaseModel, ValidationError
 
+from ai.code_search_types import CodeSearchResult
 from ai.reference_types import ReferenceSearchResult
 from ai.types import SourceExcerpt, SymbolSearchResult
 
@@ -31,6 +32,13 @@ def main(argv: list[str] | None = None) -> int:
     refs.add_argument("--path", required=True)
     refs.add_argument("--source-id", type=uuid.UUID, required=True)
     refs.add_argument("--module-root", default="")
+    search = commands.add_parser("search-code")
+    search.add_argument("query")
+    search.add_argument("--source-id", type=uuid.UUID)
+    paths = search.add_mutually_exclusive_group()
+    paths.add_argument("--path")
+    paths.add_argument("--path-prefix")
+    search.add_argument("--top-k", type=int, default=5)
     source = commands.add_parser("get-source")
     source.add_argument("chunk_id", type=uuid.UUID)
     args = parser.parse_args(argv)
@@ -49,6 +57,13 @@ def main(argv: list[str] | None = None) -> int:
             "source_id": str(args.source_id),
             "module_root": args.module_root,
         }
+    elif args.command == "search-code":
+        route = f"/knowledge-bases/{args.kb_id}/code-search"
+        params = {"query": args.query, "top_k": str(args.top_k)}
+        for key in ("source_id", "path", "path_prefix"):
+            value = getattr(args, key)
+            if value is not None:
+                params[key] = str(value)
     else:
         route = f"/knowledge-bases/{args.kb_id}/sources/chunks/{args.chunk_id}"
         params = {}
@@ -64,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
         models: dict[str, type[BaseModel]] = {
             "find-symbol": SymbolSearchResult,
             "find-references": ReferenceSearchResult,
+            "search-code": CodeSearchResult,
             "get-source": SourceExcerpt,
         }
         model = models[args.command]

@@ -9,6 +9,7 @@ from typing import Protocol, TypeVar
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
+from ai.code_search_types import CodeSearchRequest, CodeSearchResult
 from ai.reference_types import ReferenceSearchResult, ReferenceTarget
 from ai.telemetry import async_traced
 from ai.types import SourceExcerpt, SymbolSearchResult
@@ -57,7 +58,7 @@ class ReferenceTools(Protocol):
 
 
 class DiscoveryTools(CodeTools, ReferenceTools, Protocol):
-    pass
+    async def search_code(self, search: CodeSearchRequest) -> CodeSearchResult: ...
 
 
 class ReadOnlyCodeTools:
@@ -183,5 +184,21 @@ class ReadOnlyCodeTools:
                 )
             )
         ):
+            raise ToolFailure("invalid_response")
+        return result
+
+    @async_traced("tool_search_code")
+    async def search_code(self, search: CodeSearchRequest) -> CodeSearchResult:
+        params = {"query": search.query, "top_k": str(search.top_k)}
+        for key in ("source_id", "path", "path_prefix"):
+            value = getattr(search, key)
+            if value is not None:
+                params[key] = str(value)
+        result = await self._read(
+            f"/knowledge-bases/{self.binding.knowledge_base_id}/code-search",
+            CodeSearchResult,
+            params,
+        )
+        if result.request != search:
             raise ToolFailure("invalid_response")
         return result

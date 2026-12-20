@@ -10,6 +10,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
+from ai.code_search_types import CodeSearchRequest, CodeSearchResult
 from ai.nli import VerificationError
 from ai.rag import answer_question
 from ai.reference_types import ReferenceSearchResult, ReferenceTarget
@@ -31,6 +32,7 @@ from app.schemas import (
 )
 from core.code_discovery import SYMBOL_PATTERN, find_symbol
 from core.code_references import find_references
+from core.code_search import search_code
 from core.provenance import ProvenanceError, verified_sources
 from data.repositories import (
     EmployeeRepository,
@@ -132,6 +134,39 @@ def ask(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Knowledge search is temporarily unavailable.",
+        ) from exc
+
+
+@router.get("/{kb_id}/code-search", response_model=CodeSearchResult)
+def lookup_code(
+    kb_id: uuid.UUID,
+    query: str = Query(min_length=1, max_length=256),
+    source_id: uuid.UUID | None = Query(default=None),
+    path: str | None = Query(default=None, max_length=384),
+    path_prefix: str | None = Query(default=None, max_length=384),
+    top_k: int = Query(default=5, ge=1, le=10),
+    ctx: RequestContext = Depends(get_request_context),
+    session: Session = Depends(db_session),
+) -> CodeSearchResult:
+    _require_kb(session, ctx, kb_id)
+    try:
+        search = CodeSearchRequest(
+            query=query, source_id=source_id, path=path, path_prefix=path_prefix, top_k=top_k
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422, detail="Invalid code search query or filters."
+        ) from exc
+    try:
+        return search_code(
+            session, workspace_id=ctx.workspace_id, knowledge_base_id=kb_id, search=search
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (RetrievalCapacityError, ProvenanceError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Code search unavailable; narrow filters or check source integrity.",
         ) from exc
 
 

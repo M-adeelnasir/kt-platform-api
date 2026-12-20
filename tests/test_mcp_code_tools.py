@@ -43,6 +43,7 @@ async def test_official_protocol_discovery_structured_result_and_bound_scope() -
                 "kt_get_source_v1",
                 "kt_investigate_symbol_v1",
                 "kt_find_references_v1",
+                "kt_search_code_v1",
             }
             assert all(t.annotations and t.annotations.read_only_hint for t in listed.tools)
             result = await client.call_tool("kt_find_symbol_v1", {"name": "target"})
@@ -51,6 +52,8 @@ async def test_official_protocol_discovery_structured_result_and_bound_scope() -
             assert result.structured_content["result"]["complete"] is False
             invalid = await client.call_tool("kt_find_symbol_v1", {"name": "bad()"})
             assert invalid.is_error and len(calls) == 1
+            bad_search = await client.call_tool("kt_search_code_v1", {"search": {"query": "!!!"}})
+            assert bad_search.is_error and len(calls) == 1
             # Unknown extra scope input cannot change the configured KB.
             await client.call_tool(
                 "kt_find_symbol_v1", {"name": "target", "knowledge_base_id": str(uuid.UUID(int=99))}
@@ -101,7 +104,7 @@ async def test_real_stdio_protocol_discovery_in_a_subprocess() -> None:
     )
     async with asyncio.timeout(15), mcp.Client(params) as client:
         listed = await client.list_tools()
-        assert len(listed.tools) == 4
+        assert len(listed.tools) == 5
         assert all(t.output_schema is not None for t in listed.tools)
 
 
@@ -153,3 +156,26 @@ async def test_reference_client_rejects_wrong_scope_or_invalid_status(failure: s
         tools = ReadOnlyCodeTools(ToolBinding(knowledge_base_id=uuid.UUID(int=7)), client=http)
         with pytest.raises(ToolFailure, match="invalid_response"):
             await tools.find_references(target)
+
+
+@pytest.mark.asyncio
+async def test_search_client_rejects_a_different_echoed_query() -> None:
+    from ai.code_search_types import CodeSearchRequest
+
+    async def handle(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET" and request.url.path.endswith("/code-search")
+        assert request.url.params["query"] == "needle"
+        return httpx.Response(
+            200,
+            json={
+                "request": {"query": "other"},
+                "candidate_chunks_checked": 0,
+                "ranked_matches": 0,
+                "has_more": False,
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+        tools = ReadOnlyCodeTools(ToolBinding(knowledge_base_id=uuid.UUID(int=1)), client=http)
+        with pytest.raises(ToolFailure, match="invalid_response"):
+            await tools.search_code(CodeSearchRequest(query="needle"))

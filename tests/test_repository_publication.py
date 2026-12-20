@@ -1256,3 +1256,205 @@ def test_reference_repository_cannot_read_foreign_workspace(environment: Environ
         target=ReferenceTarget(name="work", path="src/a.py", source_id=env.source.id),
     )
     assert result.status == "target_not_found" and not result.matches
+
+
+@pytest.mark.parametrize("policy", [WORD_POLICY, AST_POLICY])
+def test_code_search_filters_current_python_and_exact_original_excerpts(
+    environment: Environment,
+    policy: ChunkPolicy,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    env, store = environment, FaultStore()
+    files = {
+        "src/code/a.py": "# café\ndef needle_target(): return 1\n",
+        "src/code/b.py": "# café\ndef needle_target(): return 1\n",
+        "src/code_extra/c.py": "needle_target = 'outside'\n",
+        "src/note.md": "needle_target\n",
+    }
+    publish(env, manifest("1", files, policy=policy), store)
+    monkeypatch.setattr(
+        "ai.rag.get_embedder", Mock(side_effect=AssertionError("no AI in code search"))
+    )
+    api = client(env)
+    route = f"/knowledge-bases/{env.kb.id}/code-search"
+    params = {"query": "needleTarget", "path_prefix": "src/code", "top_k": "1"}
+    response = api.get(route, params=params)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["mode"] == "python_bm25" and result["complete"] is False
+    assert result["candidate_chunks_checked"] == (4 if policy == AST_POLICY else 2)
+    assert result["ranked_matches"] == 2
+    assert result["has_more"] is True and len(result["matches"]) == 1
+    again = api.get(route, params=params).json()
+    assert again == result
+    hit = result["matches"][0]
+    assert hit["source"]["commit"] == "1" * 40 and hit["score"] > 0
+    ref = hit["source"]
+    assert files[ref["path"]][ref["start_char"] : ref["end_char"]] == hit["text"]
+    assert hit["is_current"] and not hit["excerpt_truncated"]
+    assert api.get(route, params={"query": "absent"}).json()["matches"] == []
+    assert (
+        api.get(route, params={"query": "needle", "source_id": str(uuid.uuid4())}).json()["heads"]
+        == []
+    )
+    assert (
+        api.get(
+            f"/knowledge-bases/{env.other_kb.id}/code-search", params={"query": "needle"}
+        ).json()["matches"]
+        == []
+    )
+    assert (
+        api.get(
+            f"/knowledge-bases/{uuid.uuid4()}/code-search", params={"query": "needle"}
+        ).status_code
+        == 404
+    )
+    publish(
+        env, manifest("2", {"src/code/a.py": "def replacement(): pass\n"}, policy=policy), store
+    )
+    assert api.get(route, params=params).json()["matches"] == []
+
+
+@pytest.mark.parametrize("failure", ["documents", "integrity", "changed_view"])
+def test_code_search_capacity_integrity_and_changed_view_fail_explicitly(
+    environment: Environment,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: str,
+) -> None:
+    from core import code_search
+
+    env, store = environment, FaultStore()
+    files = {"src/a.py": "needle = 1\n", "src/b.py": "unrelated = 1\n"}
+    if failure == "documents":
+        files.update({f"src/extra{i}.py": "x=1\n" for i in range(32)})
+    pub = publish(env, manifest("1", files), store)
+    if failure == "integrity":
+        doc = next(
+            d
+            for d in SnapshotRepository(env.session, env.workspace.id).documents(pub.snapshot_id)
+            if d.repository_path == "src/b.py"
+        )
+        doc.text = (doc.text or "") + "# tampered"
+        env.session.commit()
+    elif failure == "changed_view":
+        monkeypatch.setattr(code_search, "verified_sources", lambda *a, **kw: {})
+    api = client(env)
+    route = f"/knowledge-bases/{env.kb.id}/code-search"
+    assert api.get(route, params={"query": "needle"}).status_code == 503
+    if failure == "documents":
+        assert api.get(route, params={"query": "needle", "path": "src/a.py"}).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"path": "../src/a.py"},
+        {"path_prefix": "src/"},
+        {"path": "src/note.md"},
+        {"path": "src/a.py", "path_prefix": "src"},
+        {"query": "!!!"},
+        {"top_k": "11"},
+    ],
+)
+def test_code_search_bad_queries_and_paths_are_rejected(
+    environment: Environment, extra: dict[str, str]
+) -> None:
+    env = environment
+    assert (
+        client(env)
+        .get(f"/knowledge-bases/{env.kb.id}/code-search", params={"query": "needle", **extra})
+        .status_code
+        == 422
+    )
+
+
+def test_code_search_literal_prefix_utf8_clipping_and_foreign_workspace(
+    environment: Environment,
+) -> None:
+    from ai.code_search_types import CodeSearchRequest
+    from core.code_search import search_code
+
+    env, store = environment, FaultStore()
+    text = "# " + "é" * 3500 + "\nneedle_target = 1\n"
+    publish(
+        env,
+        manifest("1", {"src/a_b/code.py": text, "src/axb/code.py": "needle_target = 1\n"}),
+        store,
+    )
+    api = client(env)
+    result = api.get(
+        f"/knowledge-bases/{env.kb.id}/code-search",
+        params={"query": "needle_target", "path_prefix": "src/a_b"},
+    ).json()
+    assert result["candidate_chunks_checked"] == 1 and len(result["matches"]) == 1
+    hit = result["matches"][0]
+    assert hit["excerpt_truncated"] and len(hit["text"].encode("utf-8")) <= 4096
+    ref = hit["source"]
+    assert text[ref["start_char"] : ref["end_char"]] == hit["text"]
+    assert ref["start_line"] == text.count("\n", 0, ref["start_char"]) + 1
+    assert ref["end_line"] == text.count("\n", 0, ref["end_char"] - 1) + 1
+    foreign = search_code(
+        env.session,
+        workspace_id=uuid.uuid4(),
+        knowledge_base_id=env.kb.id,
+        search=CodeSearchRequest(query="needle_target"),
+    )
+    assert not foreign.matches and not foreign.heads
+
+
+@pytest.mark.asyncio
+async def test_code_search_actual_api_cli_and_mcp_results_agree(
+    environment: Environment,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import json
+
+    import httpx
+
+    from ai.code_search_types import CodeSearchRequest, CodeSearchResult
+    from core.code_tools import ReadOnlyCodeTools, ToolBinding
+    from scripts.code_discovery import main as cli
+    from scripts.mcp_code_tools import build_server
+
+    mcp = pytest.importorskip("mcp")
+    env, store = environment, FaultStore()
+    publish(env, manifest("1", {"src/a.py": "def needle_target(): pass\n"}), store)
+    app = create_app()
+    app.dependency_overrides[db_session] = lambda: env.session
+    app.dependency_overrides[get_request_context] = lambda: RequestContext(
+        env.workspace, env.member
+    )
+    search = CodeSearchRequest(query="needleTarget", source_id=env.source.id, path="src/a.py")
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app)) as http:
+        tools = ReadOnlyCodeTools(
+            ToolBinding(base_url="http://testserver", knowledge_base_id=env.kb.id), client=http
+        )
+        direct = await tools.search_code(search)
+        async with mcp.Client(build_server(tools)) as agent:
+            result = await agent.call_tool(
+                "kt_search_code_v1", {"search": search.model_dump(mode="json")}
+            )
+            assert not result.is_error
+            observed = CodeSearchResult.model_validate_json(json.dumps(result.structured_content))
+    assert len(observed.matches) == 1 and observed == direct
+    with client(env) as api:
+        monkeypatch.setattr("scripts.code_discovery.httpx.Client", lambda **kw: api)
+        assert (
+            cli(
+                [
+                    "--base-url",
+                    "http://testserver",
+                    "--kb-id",
+                    str(env.kb.id),
+                    "search-code",
+                    search.query,
+                    "--source-id",
+                    str(env.source.id),
+                    "--path",
+                    search.path or "",
+                ]
+            )
+            == 0
+        )
+    assert CodeSearchResult.model_validate_json(capsys.readouterr().out) == observed

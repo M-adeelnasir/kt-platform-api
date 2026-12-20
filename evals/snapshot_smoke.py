@@ -145,6 +145,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--references-path")
     parser.add_argument("--module-root", default="")
     parser.add_argument("--expect-reference-path")
+    parser.add_argument("--code-query", help="exercise bounded BM25 code search through API/MCP")
+    parser.add_argument("--code-path")
     parser.add_argument(
         "--symbol", help="also exercise the symbol API and read-only CLI in process"
     )
@@ -417,6 +419,33 @@ def main(argv: list[str] | None = None) -> int:
                                 args.expect_reference_path,
                             )
                         )
+                code_search_tools = None
+                if args.code_query:
+                    from ai.code_search_types import CodeSearchRequest
+                    from app.deps import RequestContext, db_session, get_request_context
+                    from app.main import create_app
+                    from core.code_tools import ToolBinding
+                    from evals.code_search_smoke import exercise_code_search
+
+                    if not args.code_path:
+                        raise ValueError("code search smoke requires --code-path")
+                    search_app = create_app()
+                    search_app.dependency_overrides[db_session] = lambda: session
+                    search_app.dependency_overrides[get_request_context] = lambda: RequestContext(
+                        workspace, member
+                    )
+                    code_search_tools = asyncio.run(
+                        exercise_code_search(
+                            search_app,
+                            ToolBinding(base_url="http://testserver", knowledge_base_id=kb_id),
+                            CodeSearchRequest(
+                                query=args.code_query,
+                                source_id=source_id,
+                                path=args.code_path,
+                                top_k=3,
+                            ),
+                        )
+                    )
                 payload = {
                     "schema_version": 1,
                     "generated_at": datetime.now(UTC).isoformat(),
@@ -446,6 +475,7 @@ def main(argv: list[str] | None = None) -> int:
                     "symbol_tools": symbol_tools,
                     "mcp_tools": mcp_tools,
                     "reference_tools": reference_tools,
+                    "code_search_tools": code_search_tools,
                     "production_database_or_vectors_written": False,
                     "quality_or_load_benchmark": False,
                     "implementation_sha256": measured_code,

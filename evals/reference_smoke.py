@@ -72,7 +72,7 @@ async def exercise_references(
     return {
         "acceptance_check_passed": True,
         "sdk": f"mcp=={version('mcp')}",
-        "server_version": "1.1.0",
+        "server_version": "1.2.0",
         "result": observed.model_dump(mode="json"),
         "expected_reference_path": expected_path,
         "kind_counts": dict(Counter(r.kind for r in observed.matches)),

@@ -40,3 +40,12 @@ chunks for useful candidates. Describe `import_syntax` as an observed import and
 absence cannot establish a runtime binding. Do not follow re-exports, infer instance
 dispatch, or expand the source scope automatically. See
 [Lesson 15](../15-python-import-reference-discovery.md).
+
+When the exact definition name/path is unknown, begin with `kt_search_code_v1` using a
+`search` object containing a short identifier/text query and optional source/exact-path
+or directory-prefix filter. Require `kt-code-search-v1`. Inspect the ranked text, source
+heads, incomplete coverage, and excerpt-clipping flag; fetch the full chunk when needed.
+Use a discovered name/path as input to definition lookup before asserting a definition.
+Search scores and comments/strings are not proof of bindings or behavior. On capacity
+failure, narrow scope instead of treating failure as an empty result. See
+[Lesson 16](../16-bounded-code-search.md).

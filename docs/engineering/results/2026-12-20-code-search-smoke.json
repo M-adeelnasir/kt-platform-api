@@ -1,0 +1,458 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-20T22:24:57.989278+00:00",
+  "snapshot_commit": "5a590cda6261594f125c95bce5ddbce00f412180",
+  "snapshot_tree": "d8929b4cbef30c25d468c5f147820440e33c46b2",
+  "manifest_sha256": "17afab5e73bf452b3cefb4dc325bc11f8b9ad91a9f426663489a416f16b40e82",
+  "chunking_policy": "git-python-ast450-v1",
+  "include": [
+    "ai/retrieval.py",
+    "evals/harness.py"
+  ],
+  "publication": {
+    "source_id": "df27b772-c2d8-54e4-a5d8-b7b14a6952fc",
+    "snapshot_id": "d949eb4f-a5dc-5532-91ba-7f58e2f6b45f",
+    "commit": "5a590cda6261594f125c95bce5ddbce00f412180",
+    "files": 2,
+    "chunks": 10,
+    "cleanup_pending": false
+  },
+  "question": "retrieve_candidates",
+  "embed_model": "nomic-embed-text:latest",
+  "embed_digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+  "embed_dim": 768,
+  "document_prefix": "search_document: ",
+  "query_prefix": "search_query: ",
+  "embedding_truncate": false,
+  "publication_ms": 6069.484499748796,
+  "retrieval_ms": 86.11290017142892,
+  "source_lookup_ms": 9.157999884337187,
+  "evidence": [
+    {
+      "chunk_id": "1a53a9ce-44a6-5cca-9c08-dcb2e2798623",
+      "document_id": "d466146f-aabb-5f72-8dec-50553dbce6cc",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "5a590cda6261594f125c95bce5ddbce00f412180",
+        "blob": "639a63a05856b602861d26f9db6b0b97d7672450",
+        "path": "ai/retrieval.py",
+        "content_sha256": "3762acf5bf3873921606948c40aca3adf007fa340162fa6556d65ae2360ef37d",
+        "start_char": 1844,
+        "end_char": 3991,
+        "start_line": 50,
+        "end_line": 98,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "retrieve_candidates"
+      },
+      "text": "@traced(\"candidate_retrieval\")\ndef retrieve_candidates(\n    query: str,\n    *,\n    embedder: Embedder | None,\n    store: VectorStore | None,\n    namespace: str,\n    top_k: int,\n    metadata_filter: dict[str, object] | None = None,\n    mode: RetrievalMode = \"dense\",\n    lexical_index: BM25Index | None = None,\n    candidate_k: int = 40,\n    rank_constant: int = 60,\n) -> list[VectorMatch]:\n    if not namespace:\n        raise ValueError(\"namespace is required for retrieval\")\n    if type(top_k) is not int or top_k < 1:\n        raise ValueError(\"top_k must be a positive integer\")\n    if mode not in (\"dense\", \"lexical\", \"hybrid\"):\n        raise ValueError(\"unknown retrieval mode\")\n    if mode != \"dense\" and (lexical_index is None or lexical_index.namespace != namespace):\n        raise ValueError(\"a matching scoped lexical index is required\")\n    if mode == \"hybrid\" and (type(candidate_k) is not int or candidate_k < top_k):\n        raise ValueError(\"candidate_k must be an integer >= top_k\")\n    if type(rank_constant) is not int or rank_constant < 1:\n        raise ValueError(\"rank_constant must be a positive integer\")\n    limit = candidate_k if mode == \"hybrid\" else top_k\n    dense: list[VectorMatch] = []\n    if mode != \"lexical\":\n        if embedder is None or store is None:\n            raise ValueError(\"dense retrieval requires an embedder and vector store\")\n        with stage(\"query_embedding\"):\n            vector = embedder.embed_query(query)\n        with stage(\"dense_search\"):\n            dense = store.query(namespace, vector, top_k=limit, metadata_filter=metadata_filter)\n    with stage(\"lexical_search\"):\n        lexical = (\n            lexical_index.query(namespace, query, top_k=limit, metadata_filter=metadata_filter)\n            if mode != \"dense\" and lexical_index is not None\n            else []\n        )\n    count(\"dense_candidates\", len(dense))\n    count(\"lexical_candidates\", len(lexical))\n    if mode == \"dense\":\n        return dense\n    if mode == \"lexical\":\n        return lexical\n    with stage(\"rank_fusion\"):\n        return reciprocal_rank_fusion([dense, lexical], top_k=top_k, rank_constant=rank_constant)\n",
+      "is_current": true
+    },
+    {
+      "chunk_id": "29e4a7d5-8017-53a0-8aee-a93f01a03229",
+      "document_id": "6fd2b0a7-a2a3-5258-b923-b11551fabbd7",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "5a590cda6261594f125c95bce5ddbce00f412180",
+        "blob": "36d06fed84f0a4da95d4e4d4e773ed273c579455",
+        "path": "evals/harness.py",
+        "content_sha256": "96744b4db8ba78484f67628a09c7afa7b1c209e8a9b1d3d567485c7402cdd746",
+        "start_char": 0,
+        "end_char": 1208,
+        "start_line": 1,
+        "end_line": 32,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": null
+      },
+      "text": "\"\"\"Eval engine (plan \u00a77).\n\nHermetic: it chunks the fixture corpus, embeds it into an in-memory vector store, retrieves per\nquestion, and runs the real grounded-answer path \u2014 no Postgres, no Pinecone. Uses the real local\nOllama embedder + LLM, so it measures the actual stack. Swap the `chunker` to A/B chunking\nstrategies against the same golden set.\n\nMetrics (deterministic, no LLM judge):\n- abstention accuracy: answerable -> answered, unanswerable -> abstained\n- document hit rate: did the expected source document get retrieved\n- fact coverage: fraction of expected key facts present in the answer (groundedness proxy)\n- citation rate: answerable answers that cite at least one source\n\"\"\"\n\nfrom __future__ import annotations\n\nfrom collections.abc import Callable\nfrom dataclasses import dataclass\n\nfrom ai.chunking import chunk_text\nfrom ai.embedder import Embedder\nfrom ai.providers import get_embedder\nfrom ai.rag import ContextChunk, generate_grounded_answer\nfrom ai.retrieval import retrieve_candidates\nfrom evals.corpus import CORPUS, FixtureDoc\nfrom evals.golden import GOLDEN, GoldenQ\nfrom vector.client import InMemoryVectorStore, VectorRecord\n\nChunker = Callable[[str], list[str]]\nNS = \"eval\"\n\n\n",
+      "is_current": true
+    },
+    {
+      "chunk_id": "f24d83c4-0ec3-5bae-b4fc-052917991474",
+      "document_id": "6fd2b0a7-a2a3-5258-b923-b11551fabbd7",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "5a590cda6261594f125c95bce5ddbce00f412180",
+        "blob": "36d06fed84f0a4da95d4e4d4e773ed273c579455",
+        "path": "evals/harness.py",
+        "content_sha256": "96744b4db8ba78484f67628a09c7afa7b1c209e8a9b1d3d567485c7402cdd746",
+        "start_char": 2378,
+        "end_char": 3878,
+        "start_line": 71,
+        "end_line": 109,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "run_eval"
+      },
+      "text": "def run_eval(\n    chunker: Chunker = default_chunker,\n    top_k: int = 8,\n    corpus: list[FixtureDoc] | None = None,\n    golden: list[GoldenQ] | None = None,\n) -> list[QResult]:\n    embedder = get_embedder()\n    store, id_map = build_fixture_index(chunker, CORPUS if corpus is None else corpus, embedder)\n\n    results: list[QResult] = []\n    for g in GOLDEN if golden is None else golden:\n        matches = retrieve_candidates(\n            g.question, embedder=embedder, store=store, namespace=NS, top_k=top_k\n        )\n        ctx = [id_map[m.id] for m in matches if m.id in id_map]\n        ans = generate_grounded_answer(g.question, ctx)\n\n        retrieved_docs = {c.document_id for c in ctx}\n        retrieval_hit = (\n            (g.expect_doc in retrieved_docs) if (g.answerable and g.expect_doc) else None\n        )\n        answer_lower = ans.answer.lower()\n        facts_found = sum(1 for s in g.expect_substrings if s.lower() in answer_lower)\n        abstention_correct = ans.abstained == (not g.answerable)\n\n        results.append(\n            QResult(\n                question=g.question,\n                answerable=g.answerable,\n                abstained=ans.abstained,\n                abstention_correct=abstention_correct,\n                retrieval_hit=retrieval_hit,\n                facts_found=facts_found,\n                facts_total=len(g.expect_substrings),\n                citations=len(ans.citations),\n                answer=ans.answer,\n            )\n        )\n    return results\n",
+      "is_current": true
+    }
+  ],
+  "storage": "isolated SQLite with JSON-compatible DDL + exact cosine vectors",
+  "live_retrieval_adapter_exercised": true,
+  "answer_generation_run": false,
+  "source_facts": [],
+  "source_fact_challenges": [],
+  "generation": null,
+  "symbol_tools": null,
+  "mcp_tools": null,
+  "reference_tools": null,
+  "code_search_tools": {
+    "acceptance_check_passed": true,
+    "server_version": "1.2.0",
+    "api_mcp_results_equal": true,
+    "all_excerpts_match_current_source": true,
+    "result": {
+      "contract_version": "kt-code-search-v1",
+      "mode": "python_bm25",
+      "complete": false,
+      "request": {
+        "query": "retrieve_candidates",
+        "source_id": "df27b772-c2d8-54e4-a5d8-b7b14a6952fc",
+        "path": "ai/retrieval.py",
+        "path_prefix": null,
+        "top_k": 3
+      },
+      "heads": [
+        {
+          "source_id": "df27b772-c2d8-54e4-a5d8-b7b14a6952fc",
+          "repository_key": "kt-platform-api",
+          "commit": "5a590cda6261594f125c95bce5ddbce00f412180"
+        }
+      ],
+      "candidate_chunks_checked": 4,
+      "ranked_matches": 1,
+      "has_more": false,
+      "matches": [
+        {
+          "chunk_id": "1a53a9ce-44a6-5cca-9c08-dcb2e2798623",
+          "document_id": "d466146f-aabb-5f72-8dec-50553dbce6cc",
+          "source_id": "df27b772-c2d8-54e4-a5d8-b7b14a6952fc",
+          "score": 3.108079424040608,
+          "text": "@traced(\"candidate_retrieval\")\ndef retrieve_candidates(\n    query: str,\n    *,\n    embedder: Embedder | None,\n    store: VectorStore | None,\n    namespace: str,\n    top_k: int,\n    metadata_filter: dict[str, object] | None = None,\n    mode: RetrievalMode = \"dense\",\n    lexical_index: BM25Index | None = None,\n    candidate_k: int = 40,\n    rank_constant: int = 60,\n) -> list[VectorMatch]:\n    if not namespace:\n        raise ValueError(\"namespace is required for retrieval\")\n    if type(top_k) is not int or top_k < 1:\n        raise ValueError(\"top_k must be a positive integer\")\n    if mode not in (\"dense\", \"lexical\", \"hybrid\"):\n        raise ValueError(\"unknown retrieval mode\")\n    if mode != \"dense\" and (lexical_index is None or lexical_index.namespace != namespace):\n        raise ValueError(\"a matching scoped lexical index is required\")\n    if mode == \"hybrid\" and (type(candidate_k) is not int or candidate_k < top_k):\n        raise ValueError(\"candidate_k must be an integer >= top_k\")\n    if type(rank_constant) is not int or rank_constant < 1:\n        raise ValueError(\"rank_constant must be a positive integer\")\n    limit = candidate_k if mode == \"hybrid\" else top_k\n    dense: list[VectorMatch] = []\n    if mode != \"lexical\":\n        if embedder is None or store is None:\n            raise ValueError(\"dense retrieval requires an embedder and vector store\")\n        with stage(\"query_embedding\"):\n            vector = embedder.embed_query(query)\n        with stage(\"dense_search\"):\n            dense = store.query(namespace, vector, top_k=limit, metadata_filter=metadata_filter)\n    with stage(\"lexical_search\"):\n        lexical = (\n            lexical_index.query(namespace, query, top_k=limit, metadata_filter=metadata_filter)\n            if mode != \"dense\" and lexical_index is not None\n            else []\n        )\n    count(\"dense_candidates\", len(dense))\n    count(\"lexical_candidates\", len(lexical))\n    if mode == \"dense\":\n        return dense\n    if mode == \"lexical\":\n        return lexical\n    with stage(\"rank_fusion\"):",
+          "source": {
+            "repository_key": "kt-platform-api",
+            "commit": "5a590cda6261594f125c95bce5ddbce00f412180",
+            "blob": "639a63a05856b602861d26f9db6b0b97d7672450",
+            "path": "ai/retrieval.py",
+            "content_sha256": "3762acf5bf3873921606948c40aca3adf007fa340162fa6556d65ae2360ef37d",
+            "start_char": 1844,
+            "end_char": 3892,
+            "start_line": 50,
+            "end_line": 97,
+            "chunking_policy": "git-python-ast450-v1",
+            "symbol": null
+          },
+          "is_current": true,
+          "excerpt_truncated": true
+        }
+      ]
+    },
+    "directory_filtered": {
+      "contract_version": "kt-code-search-v1",
+      "mode": "python_bm25",
+      "complete": false,
+      "request": {
+        "query": "retrieve_candidates",
+        "source_id": "df27b772-c2d8-54e4-a5d8-b7b14a6952fc",
+        "path": null,
+        "path_prefix": "ai",
+        "top_k": 3
+      },
+      "heads": [
+        {
+          "source_id": "df27b772-c2d8-54e4-a5d8-b7b14a6952fc",
+          "repository_key": "kt-platform-api",
+          "commit": "5a590cda6261594f125c95bce5ddbce00f412180"
+        }
+      ],
+      "candidate_chunks_checked": 4,
+      "ranked_matches": 1,
+      "has_more": false,
+      "matches": [
+        {
+          "chunk_id": "1a53a9ce-44a6-5cca-9c08-dcb2e2798623",
+          "document_id": "d466146f-aabb-5f72-8dec-50553dbce6cc",
+          "source_id": "df27b772-c2d8-54e4-a5d8-b7b14a6952fc",
+          "score": 3.108079424040608,
+          "text": "@traced(\"candidate_retrieval\")\ndef retrieve_candidates(\n    query: str,\n    *,\n    embedder: Embedder | None,\n    store: VectorStore | None,\n    namespace: str,\n    top_k: int,\n    metadata_filter: dict[str, object] | None = None,\n    mode: RetrievalMode = \"dense\",\n    lexical_index: BM25Index | None = None,\n    candidate_k: int = 40,\n    rank_constant: int = 60,\n) -> list[VectorMatch]:\n    if not namespace:\n        raise ValueError(\"namespace is required for retrieval\")\n    if type(top_k) is not int or top_k < 1:\n        raise ValueError(\"top_k must be a positive integer\")\n    if mode not in (\"dense\", \"lexical\", \"hybrid\"):\n        raise ValueError(\"unknown retrieval mode\")\n    if mode != \"dense\" and (lexical_index is None or lexical_index.namespace != namespace):\n        raise ValueError(\"a matching scoped lexical index is required\")\n    if mode == \"hybrid\" and (type(candidate_k) is not int or candidate_k < top_k):\n        raise ValueError(\"candidate_k must be an integer >= top_k\")\n    if type(rank_constant) is not int or rank_constant < 1:\n        raise ValueError(\"rank_constant must be a positive integer\")\n    limit = candidate_k if mode == \"hybrid\" else top_k\n    dense: list[VectorMatch] = []\n    if mode != \"lexical\":\n        if embedder is None or store is None:\n            raise ValueError(\"dense retrieval requires an embedder and vector store\")\n        with stage(\"query_embedding\"):\n            vector = embedder.embed_query(query)\n        with stage(\"dense_search\"):\n            dense = store.query(namespace, vector, top_k=limit, metadata_filter=metadata_filter)\n    with stage(\"lexical_search\"):\n        lexical = (\n            lexical_index.query(namespace, query, top_k=limit, metadata_filter=metadata_filter)\n            if mode != \"dense\" and lexical_index is not None\n            else []\n        )\n    count(\"dense_candidates\", len(dense))\n    count(\"lexical_candidates\", len(lexical))\n    if mode == \"dense\":\n        return dense\n    if mode == \"lexical\":\n        return lexical\n    with stage(\"rank_fusion\"):",
+          "source": {
+            "repository_key": "kt-platform-api",
+            "commit": "5a590cda6261594f125c95bce5ddbce00f412180",
+            "blob": "639a63a05856b602861d26f9db6b0b97d7672450",
+            "path": "ai/retrieval.py",
+            "content_sha256": "3762acf5bf3873921606948c40aca3adf007fa340162fa6556d65ae2360ef37d",
+            "start_char": 1844,
+            "end_char": 3892,
+            "start_line": 50,
+            "end_line": 97,
+            "chunking_policy": "git-python-ast450-v1",
+            "symbol": null
+          },
+          "is_current": true,
+          "excerpt_truncated": true
+        }
+      ]
+    },
+    "missing_path": {
+      "contract_version": "kt-code-search-v1",
+      "mode": "python_bm25",
+      "complete": false,
+      "request": {
+        "query": "retrieve_candidates",
+        "source_id": "df27b772-c2d8-54e4-a5d8-b7b14a6952fc",
+        "path": "__missing__/source.py",
+        "path_prefix": null,
+        "top_k": 5
+      },
+      "heads": [],
+      "candidate_chunks_checked": 0,
+      "ranked_matches": 0,
+      "has_more": false,
+      "matches": []
+    },
+    "elapsed_ms": 481.19419999420643,
+    "traces": [
+      {
+        "operation": "source_provenance",
+        "trace_id": "c11d8713016b4b1fab162e6b6a8c9c11",
+        "parent_trace_id": "e30f77d93f5d41768188077d7bf292fc",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 4.631999880075455,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "candidate_retrieval",
+        "trace_id": "3de0a0ea2d394e238b7bc97d43fb9a4f",
+        "parent_trace_id": "e30f77d93f5d41768188077d7bf292fc",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 0.08160015568137169,
+        "stages_ms": {
+          "lexical_search": 0.05989987403154373
+        },
+        "counts": {
+          "dense_candidates": 0,
+          "lexical_candidates": 1
+        }
+      },
+      {
+        "operation": "search_code",
+        "trace_id": "e30f77d93f5d41768188077d7bf292fc",
+        "parent_trace_id": "4106ec699fec4ed38724915501d2feca",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 13.748600147664547,
+        "stages_ms": {},
+        "counts": {
+          "candidate_chunks": 4,
+          "ranked_matches": 1
+        }
+      },
+      {
+        "operation": "tool_search_code",
+        "trace_id": "4106ec699fec4ed38724915501d2feca",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 212.24230015650392,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "source_provenance",
+        "trace_id": "51c270f7ef474a02af255df9fe822146",
+        "parent_trace_id": "973a224cb63f4717bafbd3f9ac8e0041",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 4.683800041675568,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "candidate_retrieval",
+        "trace_id": "8c253c66bcd7460dbc1ae6d25c8fc450",
+        "parent_trace_id": "973a224cb63f4717bafbd3f9ac8e0041",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 0.07830001413822174,
+        "stages_ms": {
+          "lexical_search": 0.05759997293353081
+        },
+        "counts": {
+          "dense_candidates": 0,
+          "lexical_candidates": 1
+        }
+      },
+      {
+        "operation": "search_code",
+        "trace_id": "973a224cb63f4717bafbd3f9ac8e0041",
+        "parent_trace_id": "516d700128e64fa8bee3ac0691257878",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 11.018999852240086,
+        "stages_ms": {},
+        "counts": {
+          "candidate_chunks": 4,
+          "ranked_matches": 1
+        }
+      },
+      {
+        "operation": "tool_search_code",
+        "trace_id": "516d700128e64fa8bee3ac0691257878",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 15.744300093501806,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "source_provenance",
+        "trace_id": "3fc3828480434ff9a271e9635ca53b6a",
+        "parent_trace_id": "d97cfefdb0034a7881a671427d7241c6",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 10.114199947565794,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "tool_get_source",
+        "trace_id": "d97cfefdb0034a7881a671427d7241c6",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 16.114099882543087,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "source_provenance",
+        "trace_id": "65cd0853ab3341278aac8c23db10a76d",
+        "parent_trace_id": "4eb54c0bbccc40a6bbf87ee1bcc70d9b",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 4.668900277465582,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "candidate_retrieval",
+        "trace_id": "17fa69d59fbd46c2bb46e00c7f5710be",
+        "parent_trace_id": "4eb54c0bbccc40a6bbf87ee1bcc70d9b",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 0.1225997693836689,
+        "stages_ms": {
+          "lexical_search": 0.09099999442696571
+        },
+        "counts": {
+          "dense_candidates": 0,
+          "lexical_candidates": 1
+        }
+      },
+      {
+        "operation": "search_code",
+        "trace_id": "4eb54c0bbccc40a6bbf87ee1bcc70d9b",
+        "parent_trace_id": "941db47577774524b9ae4b496bce9df4",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 16.53569983318448,
+        "stages_ms": {},
+        "counts": {
+          "candidate_chunks": 4,
+          "ranked_matches": 1
+        }
+      },
+      {
+        "operation": "tool_search_code",
+        "trace_id": "941db47577774524b9ae4b496bce9df4",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 23.02700001746416,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "source_provenance",
+        "trace_id": "2fd06ef3dff949e3ab87c550977cc1e8",
+        "parent_trace_id": "423b9bb01a4a44b9b945164e1ddfddb4",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 0.006400048732757568,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "candidate_retrieval",
+        "trace_id": "f29d316ad4d54ebdb527818640503977",
+        "parent_trace_id": "423b9bb01a4a44b9b945164e1ddfddb4",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 0.018099788576364517,
+        "stages_ms": {
+          "lexical_search": 0.003700144588947296
+        },
+        "counts": {
+          "dense_candidates": 0,
+          "lexical_candidates": 0
+        }
+      },
+      {
+        "operation": "search_code",
+        "trace_id": "423b9bb01a4a44b9b945164e1ddfddb4",
+        "parent_trace_id": "2e98a4d7e0a34ddba4c957ffed83bda6",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 3.0712001025676727,
+        "stages_ms": {},
+        "counts": {
+          "candidate_chunks": 0,
+          "ranked_matches": 0
+        }
+      },
+      {
+        "operation": "tool_search_code",
+        "trace_id": "2e98a4d7e0a34ddba4c957ffed83bda6",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 9.556600358337164,
+        "stages_ms": {},
+        "counts": {}
+      }
+    ],
+    "transport": "official SDK in-memory MCP; actual FastAPI through ASGI transport",
+    "limitations": [
+      "BM25-only current indexed Python, not symbol or semantic resolution",
+      "functional smoke on a small allowlist, not recall/agent/load evaluation",
+      "no answer generation or production DB/vector writes"
+    ]
+  },
+  "production_database_or_vectors_written": false,
+  "quality_or_load_benchmark": false,
+  "implementation_sha256": "368c51074c21c7d844e24ca0073a3093a05fa649a3ec334b692dc084ef357ad8",
+  "implementation_starting_revision": "5a590cda6261594f125c95bce5ddbce00f412180",
+  "python": "3.12.10",
+  "platform": "Windows-11-10.0.26300-SP0"
+}

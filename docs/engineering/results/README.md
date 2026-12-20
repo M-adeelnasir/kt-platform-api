@@ -430,3 +430,26 @@ retirement, scope isolation, changed snapshot views, tampering, module collision
 resource limits, typed-response rejection, and real API/CLI/MCP parity. See
 [Lesson 15](../15-python-import-reference-discovery.md) and
 [ADR 0012](../decisions/0012-python-import-reference-candidates.md).
+
+## Bounded lexical code-search smoke — 2026-12-20
+
+The [search report](2026-12-20-code-search-smoke.json) captures `ai/retrieval.py` and
+`evals/harness.py` at `5a590cd`, publishes ten AST chunks with actual Nomic embeddings to
+isolated storage, and exercises real API/official-MCP search. The exact-path
+`retrieve_candidates` query scans four chunks and ranks one hit starting at line 50.
+Its clipped excerpt equals fetched current source. API/MCP results, directory-prefix
+filtering, and a missing-path check pass. Search itself uses BM25 without model inference.
+
+Publication/retrieval take 6,069.48/86.11 ms. The complete search section takes 481.19 ms,
+including direct/MCP calls, source reads, and filter checks. These single observations do
+not establish p50/p95, protocol overhead, ranking quality, scale, or agent task success.
+Coverage stays incomplete; a lexical hit can be a comment/string rather than a definition.
+No production DB/vector writes or answer generation occur. Measured code identity and
+correlated source/retrieval/tool traces are recorded.
+
+448 tests pass with AI services unavailable; Ruff and mypy (152 files) pass. New cases cover
+query/result contracts, both policies, deterministic ranking, current/history and scope
+boundaries, literal path prefixes, filtering before capacity, corruption/changed views,
+Unicode clipping, real API/CLI/MCP parity, and wrong response echoes. See
+[Lesson 16](../16-bounded-code-search.md) and
+[ADR 0013](../decisions/0013-bounded-lexical-code-search.md).

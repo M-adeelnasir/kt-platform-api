@@ -537,6 +537,39 @@ class ChunkRepository(ScopedRepository):
         )
         return [(c, d, s) for c, d, s in self._session.execute(stmt)]
 
+    def code_search_candidates(
+        self,
+        knowledge_base_id: uuid.UUID,
+        *,
+        source_id: uuid.UUID | None = None,
+        path: str | None = None,
+        path_prefix: str | None = None,
+    ) -> list[tuple[Chunk, Document, RepositorySnapshot]]:
+        stmt = (
+            self._for_kb(knowledge_base_id)
+            .add_columns(Document, RepositorySnapshot)
+            .where(
+                Source.type == "repository_snapshot",
+                func.lower(Document.repository_path).endswith(".py"),
+            )
+        )
+        if source_id is not None:
+            stmt = stmt.where(Source.id == source_id)
+        if path is not None:
+            stmt = stmt.where(Document.repository_path == path)
+        if path_prefix is not None:
+            stmt = stmt.where(
+                Document.repository_path.startswith(path_prefix + "/", autoescape=True)
+            )
+        return [
+            (c, d, s)
+            for c, d, s in self._session.execute(
+                stmt.order_by(Source.id, Document.repository_path, Chunk.ordinal, Chunk.id).limit(
+                    257
+                )
+            )
+        ]
+
     def get_many(
         self, chunk_ids: Sequence[uuid.UUID], *, knowledge_base_id: uuid.UUID | None = None
     ) -> dict[uuid.UUID, Chunk]:

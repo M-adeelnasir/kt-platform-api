@@ -2,6 +2,10 @@
 
 Implemented: 2026-12-20. A bounded first slice of cross-file discovery in milestones 9/10.
 
+This lesson records server version 1.1.0 and four tools. The subsequent
+[Lesson 16](16-bounded-code-search.md) adds code search in version 1.2.0; this lesson's
+earlier report retains its measured implementation and contract identities.
+
 KT can now connect an exact current Python definition to explicit imports and matching
 name expressions in another file of the same repository snapshot. Each match carries
 original commit/blob/path/line/character evidence and a backing source-chunk UUID. The
