@@ -11,6 +11,7 @@ request resolves the single seeded member. Real auth is deferred to a later phas
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from typing import Literal
 
@@ -55,6 +56,13 @@ class Settings(BaseSettings):
     llm_num_ctx: int = Field(default=8192)  # do NOT rely on Ollama's small default
     embed_model: str = Field(default="nomic-embed-text:latest")
     embed_dim: int = Field(default=768)
+    embed_batch_size: int = Field(default=32, ge=1, le=128)
+    embed_batch_bytes: int = Field(default=65536, ge=256, le=1048576)
+    embed_cache_enabled: bool = False
+    embed_cache_model_digest: str = ""
+    embed_cache_max_entries: int = Field(default=2048, ge=1, le=100000)
+    embed_cache_max_bytes: int = Field(default=16777216, ge=1, le=1073741824)
+    embed_cache_ttl_seconds: float = Field(default=900, gt=0, le=86400)
 
     # Opt-in until the application-side lexical index has been load-tested for the deployment.
     retrieval_mode: Literal["dense", "lexical", "hybrid"] = "dense"
@@ -86,6 +94,11 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_retrieval_options(self) -> Settings:
+        if (
+            self.embed_cache_enabled
+            and re.fullmatch(r"[0-9a-f]{64}", self.embed_cache_model_digest) is None
+        ):
+            raise ValueError("embedding cache requires an exact local model artifact digest")
         if self.search_context_enabled and self.retrieval_mode == "dense":
             raise ValueError("search context headers require lexical or hybrid retrieval")
         if (

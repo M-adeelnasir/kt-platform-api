@@ -15,9 +15,16 @@ from datetime import UTC, datetime
 from sqlalchemy.orm import Session
 
 from ai.chunking import chunk_text
-from ai.providers import get_embedder
+from ai.embedding_cache import EmbeddingScope
+from ai.providers import document_service, get_embedder
+from ai.telemetry import count, stage, traced
 from data.models import Workspace
-from data.repositories import ChunkRepository, DocumentRepository, WorkspaceRepository
+from data.repositories import (
+    ChunkRepository,
+    DocumentRepository,
+    SourceRepository,
+    WorkspaceRepository,
+)
 from vector import VectorRecord, get_vector_store
 
 
@@ -27,6 +34,7 @@ class IngestResult:
     chunk_count: int
 
 
+@traced("ingest_text")
 def ingest_text(
     session: Session,
     *,
@@ -42,24 +50,33 @@ def ingest_text(
     workspace_id = workspace.id
     namespace = workspace.pinecone_namespace
 
-    doc = DocumentRepository(session, workspace_id).create(
-        source_id=source_id, external_id=external_id, text=text, title=title, url=url
-    )
-
-    pieces = chunk_text(text)
+    with stage("source_scope"):
+        source = SourceRepository(session, workspace_id).get(source_id)
+        if source is None or source.knowledge_base_id != knowledge_base_id:
+            raise ValueError("ingest source not found in workspace/KB")
+    with stage("chunking"):
+        pieces = chunk_text(text)
+    with stage("document_write"):
+        doc = DocumentRepository(session, workspace_id).create(
+            source_id=source_id, external_id=external_id, text=text, title=title, url=url
+        )
+    count("chunk_count", len(pieces))
     if not pieces:
         return IngestResult(document_id=doc.id, chunk_count=0)
 
-    chunk_repo = ChunkRepository(session, workspace_id)
-    chunks = [
-        chunk_repo.add(
-            document_id=doc.id, ordinal=p.ordinal, text=p.text, token_count=p.token_count
+    with stage("embedding"):
+        vectors = document_service(get_embedder()).embed_documents(
+            [p.text for p in pieces],
+            scope=EmbeddingScope(workspace_id, knowledge_base_id, source_id),
         )
-        for p in pieces
-    ]
-
-    embedder = get_embedder()
-    vectors = embedder.embed_documents([c.text for c in chunks])
+    with stage("chunk_write"):
+        chunk_repo = ChunkRepository(session, workspace_id)
+        chunks = [
+            chunk_repo.add(
+                document_id=doc.id, ordinal=p.ordinal, text=p.text, token_count=p.token_count
+            )
+            for p in pieces
+        ]
 
     records = [
         VectorRecord(
@@ -73,12 +90,14 @@ def ingest_text(
         )
         for chunk, vec in zip(chunks, vectors, strict=True)
     ]
-    get_vector_store().upsert(namespace, records)
+    with stage("vector_upsert"):
+        get_vector_store().upsert(namespace, records)
 
     now = datetime.now(UTC)
     for chunk in chunks:
         chunk.embedded_at = now
-    session.flush()
+    with stage("db_flush"):
+        session.flush()
 
     return IngestResult(document_id=doc.id, chunk_count=len(chunks))
 

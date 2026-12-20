@@ -5,8 +5,11 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
+from typing import Protocol, runtime_checkable
 
+from ai.document_embeddings import DocumentEmbeddingService, EmbeddingError, EmbeddingLimits
 from ai.embedder import Embedder, build_embedder
+from ai.embedding_cache import EmbeddingCache, EmbeddingIdentity
 from ai.llm import LLMProvider, build_llm_provider
 from ai.nli import NliProvider, OnnxNli, VerificationError
 from ai.reranker import OnnxCrossEncoder, Reranker, RerankingError, RerankLimits
@@ -21,6 +24,42 @@ def get_llm() -> LLMProvider:
 @lru_cache(maxsize=1)
 def get_embedder() -> Embedder:
     return build_embedder()
+
+
+@runtime_checkable
+class DocumentIdentityProvider(Protocol):
+    def document_identity(self) -> EmbeddingIdentity: ...
+
+
+@lru_cache(maxsize=1)
+def get_document_cache() -> EmbeddingCache:
+    settings = get_settings()
+    return EmbeddingCache(
+        max_entries=settings.embed_cache_max_entries,
+        max_bytes=settings.embed_cache_max_bytes,
+        ttl_seconds=settings.embed_cache_ttl_seconds,
+    )
+
+
+def document_service(provider: Embedder) -> DocumentEmbeddingService:
+    settings = get_settings()
+    identity = None
+    cache = None
+    if settings.embed_cache_enabled:
+        if not isinstance(provider, DocumentIdentityProvider):
+            raise EmbeddingError("provider does not expose a document embedding identity")
+        identity = provider.document_identity
+        cache = get_document_cache()
+    return DocumentEmbeddingService(
+        provider,
+        cache=cache,
+        identity=identity,
+        expected_digest=settings.embed_cache_model_digest if cache is not None else None,
+        limits=EmbeddingLimits(
+            batch_size=settings.embed_batch_size,
+            batch_bytes=settings.embed_batch_bytes,
+        ),
+    )
 
 
 _reranker_creation_lock = Lock()

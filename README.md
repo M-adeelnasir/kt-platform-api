@@ -95,6 +95,8 @@ The [claim-verification lesson](docs/engineering/10-claim-verification.md) adds 
 claim-to-citation NLI, threshold calibration, explicit abstention, and code-check boundaries.
 The [source-fact lesson](docs/engineering/11-python-source-facts.md) adds bounded Python
 definition/default checks and server-rendered, revision-linked syntax claims.
+The [embedding cache lesson](docs/engineering/12-embedding-cache-and-traces.md) adds bounded
+document batches, scoped reuse, stage traces, and a measured empty/warm-cache tradeoff.
 The roadmap distinguishes implemented behavior from planned capabilities and measured results.
 
 ## Tech stack

@@ -17,6 +17,7 @@ from pathlib import Path
 
 from ai.code_chunking import AST_POLICY, WORD_POLICY
 from ai.embedder import Embedder
+from ai.embedding_cache import EmbeddingIdentity
 from core.repository_snapshot import SnapshotError, capture_repository
 
 
@@ -36,6 +37,16 @@ class PinnedEmbedder:
 
     def embed_query(self, text: str) -> list[float]:
         raise NotImplementedError("the snapshot importer only embeds documents")
+
+    def document_identity(self) -> EmbeddingIdentity:
+        from ai.providers import DocumentIdentityProvider
+
+        if not isinstance(self.provider, DocumentIdentityProvider):
+            raise SnapshotError("embedding provider does not expose a cache identity")
+        identity = self.provider.document_identity()
+        if identity.artifact_digest != self.expected or self.identity() != self.expected:
+            raise SnapshotError("embedding artifact changed before publication")
+        return identity
 
 
 def main(argv: list[str] | None = None) -> int:

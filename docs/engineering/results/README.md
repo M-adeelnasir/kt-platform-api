@@ -349,3 +349,21 @@ stay unchanged: verification off, word publication default. These syntax checks 
 neither runtime behavior nor complete question answering. See
 [ADR 0008](../decisions/0008-python-source-facts.md) and
 [Lesson 11](../11-python-source-facts.md) for reproduction and remaining gates.
+
+## Document embedding cache and stage timing — 2026-12-20
+
+The [real report](2026-12-20-embedding-cache.json) measures ten serial requests per variant
+after model warmup, with two unique frozen file inputs and two duplicates per request.
+Disabled/empty/warm p50 is **2059.91/2564.69/168.54 ms**; p95 is
+**2336.67/2708.96/226.60 ms**. Empty-cache identity/caching overhead makes misses slower than
+the disabled case here. Warm requests avoid inference, retaining inventory verification.
+
+All paired empty/warm outputs are exactly equal in values/order; failures are zero.
+Two retained vectors consume 12,288 packed bytes. Small corpus, serial concurrency,
+uncontrolled CPU state, and warmed model limit interpretation. These are document service
+timings, not cold model startup, application DB/vector throughput, full-answer load, or
+retrieval-quality results. Cache reuse stays disabled by default.
+
+All 346 tests, Ruff, and mypy (133 files) pass. Earlier approval-review timeouts are resolved.
+See [Lesson 12](../12-embedding-cache-and-traces.md) and
+[ADR 0009](../decisions/0009-document-embedding-cache.md).

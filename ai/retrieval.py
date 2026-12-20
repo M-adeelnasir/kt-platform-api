@@ -12,6 +12,7 @@ from typing import Literal
 
 from ai.embedder import Embedder
 from ai.lexical import BM25Index
+from ai.telemetry import count, stage, traced
 from vector.client import VectorMatch, VectorStore
 
 RetrievalMode = Literal["dense", "lexical", "hybrid"]
@@ -46,6 +47,7 @@ def reciprocal_rank_fusion(
     ]
 
 
+@traced("candidate_retrieval")
 def retrieve_candidates(
     query: str,
     *,
@@ -76,15 +78,21 @@ def retrieve_candidates(
     if mode != "lexical":
         if embedder is None or store is None:
             raise ValueError("dense retrieval requires an embedder and vector store")
-        vector = embedder.embed_query(query)
-        dense = store.query(namespace, vector, top_k=limit, metadata_filter=metadata_filter)
-    lexical = (
-        lexical_index.query(namespace, query, top_k=limit, metadata_filter=metadata_filter)
-        if mode != "dense" and lexical_index is not None
-        else []
-    )
+        with stage("query_embedding"):
+            vector = embedder.embed_query(query)
+        with stage("dense_search"):
+            dense = store.query(namespace, vector, top_k=limit, metadata_filter=metadata_filter)
+    with stage("lexical_search"):
+        lexical = (
+            lexical_index.query(namespace, query, top_k=limit, metadata_filter=metadata_filter)
+            if mode != "dense" and lexical_index is not None
+            else []
+        )
+    count("dense_candidates", len(dense))
+    count("lexical_candidates", len(lexical))
     if mode == "dense":
         return dense
     if mode == "lexical":
         return lexical
-    return reciprocal_rank_fusion([dense, lexical], top_k=top_k, rank_constant=rank_constant)
+    with stage("rank_fusion"):
+        return reciprocal_rank_fusion([dense, lexical], top_k=top_k, rank_constant=rank_constant)

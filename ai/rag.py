@@ -27,6 +27,7 @@ from ai.providers import get_embedder, get_llm, get_nli, get_reranker
 from ai.reranker import RerankingError, rerank_candidates
 from ai.retrieval import RetrievalCapacityError, RetrievalMode, retrieve_candidates
 from ai.source_facts import MAX_CATALOGUE_BYTES, MAX_FACTS
+from ai.telemetry import stage, traced
 from ai.types import Citation, GroundedAnswer, LLMMessage, SourceFact, SourceReference
 from ai.verification import CLAIM_PROMPT, SOURCE_FACT_PROMPT, VerificationPolicy, verify_claims
 from config import get_settings
@@ -80,6 +81,7 @@ class RetrievedChunk:
     source_facts: tuple[SourceFact, ...] = ()
 
 
+@traced("rag_retrieve")
 def retrieve(
     session: Session,
     *,
@@ -174,17 +176,19 @@ def retrieve(
         return []
 
     chunk_ids = [uuid.UUID(m.id) for m in matches]
-    chunks = chunk_repo.get_many(chunk_ids, knowledge_base_id=knowledge_base_id)
+    with stage("candidate_hydration"):
+        chunks = chunk_repo.get_many(chunk_ids, knowledge_base_id=knowledge_base_id)
     if settings.rerank_enabled:
         if not chunks:
             return []
-        matches = rerank_candidates(
-            query,
-            matches,
-            {str(cid): chunk.text for cid, chunk in chunks.items()},
-            get_reranker(),
-            top_k=top_k,
-        )
+        with stage("reranking"):
+            matches = rerank_candidates(
+                query,
+                matches,
+                {str(cid): chunk.text for cid, chunk in chunks.items()},
+                get_reranker(),
+                top_k=top_k,
+            )
     doc_cache: dict[uuid.UUID, tuple[str | None, str | None]] = {}
     snapshot_documents: set[uuid.UUID] = set()
 
@@ -333,6 +337,7 @@ def _system_prompt(
     return prompt
 
 
+@traced("grounded_generation")
 def generate_grounded_answer(
     question: str, context: list[ContextChunk], subject: str | None = None
 ) -> GroundedAnswer:
@@ -349,9 +354,11 @@ def generate_grounded_answer(
             abstained=True,
         )
     settings = get_settings()
-    rendered = _build_context(context, source_facts=settings.verification_enabled)
+    with stage("context_render"):
+        rendered = _build_context(context, source_facts=settings.verification_enabled)
     # Resolve enabled assets before generation; missing verifier must never become a bypass.
-    verifier = get_nli() if settings.verification_enabled else None
+    with stage("verifier_init"):
+        verifier = get_nli() if settings.verification_enabled else None
     messages = [
         LLMMessage(
             role="system",
@@ -366,7 +373,8 @@ def generate_grounded_answer(
             content=f"Context passages:\n\n{rendered}\n\nQuestion: {question}",
         ),
     ]
-    raw = get_llm().generate(messages, json_mode=True, temperature=0.0)
+    with stage("llm"):
+        raw = get_llm().generate(messages, json_mode=True, temperature=0.0)
     if verifier is not None:
         return verify_claims(
             raw.text,
@@ -381,6 +389,7 @@ def generate_grounded_answer(
     return _parse_answer(raw.text, context)
 
 
+@traced("rag_answer")
 def answer_question(
     session: Session,
     *,
@@ -411,7 +420,8 @@ def answer_question(
     kb = KnowledgeBaseRepository(session, workspace.id).get(knowledge_base_id)
     subject = kb.subject_person_name if kb else None
     result = generate_grounded_answer(question, context, subject=subject)
-    _log(session, workspace, knowledge_base_id, question, result)
+    with stage("qa_log"):
+        _log(session, workspace, knowledge_base_id, question, result)
     return result
 
 

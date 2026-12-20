@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from ai.code_chunking import AST_POLICY, WORD_POLICY, ChunkPolicy
+from ai.embedding_cache import EmbeddingCache, EmbeddingIdentity
 from ai.rag import retrieve
 from ai.types import LLMResult, SourceFact
 from app.deps import RequestContext, db_session, get_request_context
@@ -721,3 +722,111 @@ def test_source_fact_admission_and_limits_do_not_silently_support_code(
             top_k=1,
         )
         assert result[0].source_facts == ()
+
+
+class CacheProvider(Embedder):
+    def __init__(self) -> None:
+        self.calls: list[list[str]] = []
+
+    def document_identity(self) -> EmbeddingIdentity:
+        return EmbeddingIdentity("local", "stub:1", "a" * 64, 2, "doc: ", "query: ")
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        self.calls.append(texts)
+        return super().embed_documents(texts)
+
+
+def test_snapshot_cache_reuses_computation_without_reusing_old_commit_evidence(
+    environment: Environment,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from ai.telemetry import collect_traces
+
+    env, store = environment, FaultStore()
+    provider, cache = CacheProvider(), EmbeddingCache()
+    monkeypatch.setattr(
+        "ai.providers.get_settings",
+        lambda: Settings(embed_cache_enabled=True, embed_cache_model_digest="a" * 64),
+    )
+    monkeypatch.setattr("ai.providers.get_document_cache", lambda: cache)
+
+    def run(revision: str, second: str) -> PublicationResult:
+        return publish_snapshot(
+            env.session,
+            workspace=env.workspace,
+            knowledge_base_id=env.kb.id,
+            source_id=env.source.id,
+            manifest=manifest(revision, {"src/a.py": "same = 1\n", "src/b.py": second}),
+            embedder=provider,
+            store=store,
+            embedding_profile="stub-v1-dim2",
+        )
+
+    run("1", "value = 1\n")
+    with collect_traces() as traces:
+        result = run("2", "value = 2\n")
+    assert provider.calls == [["same = 1", "value = 1"], ["value = 2"]]
+    embedded = next(t for t in traces if t.operation == "document_embeddings")
+    published = next(t for t in traces if t.operation == "repository_publish")
+    assert embedded.parent_trace_id == published.trace_id
+    assert embedded.counts["cache_hits"] == embedded.counts["cache_misses"] == 1
+    refs = verified_sources(
+        env.session,
+        workspace_id=env.workspace.id,
+        knowledge_base_id=env.kb.id,
+        chunk_ids=[
+            c.id
+            for c in SnapshotRepository(env.session, env.workspace.id).chunks(result.snapshot_id)
+        ],
+    )
+    assert len(refs) == 2 and all(
+        r.is_current and r.reference.commit == "2" * 40 for r in refs.values()
+    )
+
+
+def test_ordinary_ingestion_cache_keeps_new_vector_ids_and_checks_source_scope(
+    environment: Environment,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from core.ingest import ingest_text
+
+    env, store = environment, FaultStore()
+    source = Source(
+        id=uuid.uuid4(), workspace_id=env.workspace.id, knowledge_base_id=env.kb.id, type="upload"
+    )
+    env.session.add(source)
+    env.session.commit()
+    provider, cache = CacheProvider(), EmbeddingCache()
+    monkeypatch.setattr(
+        "ai.providers.get_settings",
+        lambda: Settings(embed_cache_enabled=True, embed_cache_model_digest="a" * 64),
+    )
+    monkeypatch.setattr("ai.providers.get_document_cache", lambda: cache)
+    monkeypatch.setattr("core.ingest.get_embedder", lambda: provider)
+    monkeypatch.setattr("core.ingest.get_vector_store", lambda: store)
+    results = [
+        ingest_text(
+            env.session,
+            workspace=env.workspace,
+            knowledge_base_id=env.kb.id,
+            source_id=source.id,
+            external_id=f"upload-{i}",
+            title="public",
+            text="same document",
+        )
+        for i in range(2)
+    ]
+    assert results[0].document_id != results[1].document_id
+    assert provider.calls == [["same document"]]
+    assert len(store.query(env.workspace.pinecone_namespace, [1.0, 0.0], top_k=10)) == 2
+    with pytest.raises(ValueError, match="workspace/KB"):
+        ingest_text(
+            env.session,
+            workspace=env.workspace,
+            knowledge_base_id=env.other_kb.id,
+            source_id=source.id,
+            external_id="bad",
+            title="bad",
+            text="private",
+        )
+    assert len(provider.calls) == 1

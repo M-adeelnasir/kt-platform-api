@@ -15,9 +15,22 @@ from typing import Protocol
 
 from ollama import Client
 
+from ai.embedding_cache import EmbeddingIdentity
 from config import get_settings
 
 Vector = list[float]
+
+
+def validate_vectors(vectors: list[Vector], *, count: int, dim: int) -> None:
+    if not isinstance(vectors, list) or len(vectors) != count:
+        raise ValueError("embedding response count does not match input count")
+    for vector in vectors:
+        if not isinstance(vector, list) or len(vector) != dim:
+            raise ValueError(f"expected embedding dimension {dim}")
+        if any(type(value) not in (int, float) or not math.isfinite(value) for value in vector):
+            raise ValueError("embedding contains non-finite or non-numeric values")
+        if not any(value != 0 for value in vector):
+            raise ValueError("embedding must have nonzero norm")
 
 
 class Embedder(Protocol):
@@ -46,25 +59,32 @@ class OllamaEmbedder:
         self._dim = dim
         self._document_prefix = document_prefix
         self._query_prefix = query_prefix
+        self._base_url = base_url.rstrip("/")
 
     @property
     def dim(self) -> int:
         return self._dim
+
+    def document_identity(self) -> EmbeddingIdentity:
+        name = self._model if ":" in self._model.rsplit("/", 1)[-1] else f"{self._model}:latest"
+        for model in self._client.list().models:
+            if model.model == name and model.digest:
+                return EmbeddingIdentity(
+                    self._base_url,
+                    name,
+                    model.digest,
+                    self.dim,
+                    self._document_prefix,
+                    self._query_prefix,
+                )
+        raise ValueError("configured embedding artifact is not installed")
 
     def _embed(self, inputs: list[str]) -> list[Vector]:
         if not inputs:
             return []
         response = self._client.embed(model=self._model, input=inputs, truncate=False)
         vectors = [list(v) for v in response["embeddings"]]
-        if len(vectors) != len(inputs):
-            raise ValueError("embedding response count does not match input count")
-        for vector in vectors:
-            if len(vector) != self._dim:
-                raise ValueError(f"expected embedding dimension {self._dim}, got {len(vector)}")
-            if not all(math.isfinite(value) for value in vector):
-                raise ValueError("embedding contains non-finite values")
-            if not any(value != 0 for value in vector):
-                raise ValueError("embedding must have nonzero norm")
+        validate_vectors(vectors, count=len(inputs), dim=self._dim)
         return vectors
 
     def embed_documents(self, texts: list[str]) -> list[Vector]:

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from ai.chunking import SourceChunk
 from ai.code_chunking import AST_POLICY, WORD_POLICY, source_chunks
+from ai.telemetry import traced
 from ai.types import SourceExcerpt, SourceReference
 from core.repository_snapshot import blob_hash, text_hash, valid_path
 from data.repositories import ChunkRepository, SourceRepository
@@ -19,6 +20,7 @@ class ProvenanceError(RuntimeError):
     """Stored evidence no longer matches its recorded source identity or coordinates."""
 
 
+@traced("source_provenance")
 def verified_sources(
     session: Session,
     *,

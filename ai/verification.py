@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ai.nli import NliPair, NliProvider, NliScores, VerificationError
+from ai.telemetry import stage, traced
 from ai.types import (
     AnswerVerification,
     Citation,
@@ -121,6 +122,7 @@ def _abstain(verification: AnswerVerification) -> GroundedAnswer:
     )
 
 
+@traced("answer_verification")
 def verify_claims(
     raw: str,
     chunks: list[ContextChunk],
@@ -210,7 +212,8 @@ def verify_claims(
                 targets.append(link)
     if pairs:
         try:
-            scores = provider.score(pairs)
+            with stage("nli_scoring"):
+                scores = provider.score(pairs)
         except VerificationError:
             raise
         except Exception as exc:

@@ -262,7 +262,18 @@ inventing a universal target or summing unrelated metrics into a single winner s
 - [ ] Source-fact teach-back, independent real labels, binding/import/constant resolution,
   semantic behavior/execution checks, durable assessments, and complete-answer/load gates.
 
-Next implementation: bounded embedding caching and stage timing for milestone 8. Independent
+- [x] Implement bounded document embedding batching, a scoped/identity-pinned process-local
+  LRU with TTL/eviction/invalidation fences, and correlated stage traces for milestone 8.
+- [x] Write cache/concurrency/scoping/publication tests, a controlled empty/warm runner,
+  [Lesson 12](12-embedding-cache-and-traces.md), and
+  [ADR 0009](decisions/0009-document-embedding-cache.md).
+- [x] Validate 346 tests, Ruff, and mypy (133 files). The real ten-request-per-variant
+  experiment measures disabled/empty/warm p50 2059.91/2564.69/168.54 ms, with exact paired
+  vector equality; keep cache disabled by default and record the empty-cache overhead.
+- [ ] Complete workload/load/deadline budgets, cross-worker purge policy, real DB/vector
+  measurement, ANN/quantization study, independent quality review, and cache teach-back.
+
+Next implementation: automated delivery checks and bounded read-only developer discovery. Independent
 claim labels and full-answer evaluation stay open. AST promotion stays gated on a separately measured
 context/selection improvement; source provenance alone is not entailment. The
 [source-fact lesson](11-python-source-facts.md), [claim lesson](10-claim-verification.md),

@@ -1,0 +1,897 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-12-20T18:25:18.799558+00:00",
+  "implementation_sha256": "ddf9a89dd2ec1b1e75ded8c2877c0a72eaac156104f796f014ee01434c838bff",
+  "git_revision": "6df3a371f9251ecb3cad63fcc41795d44d99e4fa",
+  "source_revision": "6df3a371f9251ecb3cad63fcc41795d44d99e4fa",
+  "source_manifest_sha256": "394296fec93e518cfc9b1aaee009be98ef5b831f21a2b577dce7f68fefa3d31b",
+  "input_sha256": "92ad2b4a36d68766869757ccc1c8cc795a4c158d2aa41a0fc22c2081ed68536c",
+  "inputs_per_request": 4,
+  "unique_inputs": 2,
+  "raw_input_bytes": 12548,
+  "model": "nomic-embed-text:latest",
+  "model_digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+  "dimensions": 768,
+  "document_prefix": "search_document: ",
+  "query_prefix": "search_query: ",
+  "identity_fingerprint": "7484a7ae8974a48de5f24bc3450ebf4d4ac3ba56e95929c8533e4e86aee86880",
+  "truncate": false,
+  "batch_limits": {
+    "batch_size": 2,
+    "batch_bytes": 65536,
+    "max_inputs": 4096,
+    "max_request_bytes": 8388608
+  },
+  "warmup_ms": 1284.2657999135554,
+  "cache": {
+    "max_entries": 2048,
+    "max_payload_bytes": 16777216,
+    "ttl_seconds": 900,
+    "retained": [
+      2,
+      12288
+    ]
+  },
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+  "logical_cpus": 16,
+  "concurrency": 1,
+  "requests_per_variant": 10,
+  "failures": 0,
+  "latency_ms": {
+    "disabled": {
+      "p50": 2059.913949808106,
+      "p95": 2336.669099982828
+    },
+    "empty_cache": {
+      "p50": 2564.6931999363005,
+      "p95": 2708.959000185132
+    },
+    "warm_cache": {
+      "p50": 168.5371499042958,
+      "p95": 226.59960016608238
+    }
+  },
+  "percentile_method": "nearest rank: ceil(0.95*n)-1",
+  "paired_cold_warm_exact_vector_equality": true,
+  "rows": [
+    {
+      "mode": "disabled",
+      "iteration": 0,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "b716277e426d4e798457d985c6cc68f4",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 1768.553199712187,
+        "stages_ms": {
+          "admission": 0.07850024849176407,
+          "provider": 1768.2507997378707
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "iteration": 1,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "7ef96d839c634329a90791189720a072",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 1975.1802999526262,
+        "stages_ms": {
+          "admission": 0.030899886041879654,
+          "provider": 1974.9940000474453
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "iteration": 2,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "62a99f2092704802bc44975f54973cd9",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2020.1928997412324,
+        "stages_ms": {
+          "admission": 0.05939975380897522,
+          "provider": 2019.8824000544846
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "iteration": 3,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "e968d406c138417fbb062afc23a34e3f",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2083.0053999088705,
+        "stages_ms": {
+          "admission": 0.06469991058111191,
+          "provider": 2082.708999980241
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "iteration": 4,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "2239f7794b0d4eeeb9a27f0e8ad2250c",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2036.9832003489137,
+        "stages_ms": {
+          "admission": 0.03300001844763756,
+          "provider": 2036.7870000191033
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "iteration": 5,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "67fde21eb1a94e3687d9810125713018",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2081.9453997537494,
+        "stages_ms": {
+          "admission": 0.05669984966516495,
+          "provider": 2081.6720998845994
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "iteration": 6,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "d78258bcc0a242bf9689af5365f5f31e",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2037.8824998624623,
+        "stages_ms": {
+          "admission": 0.05660019814968109,
+          "provider": 2037.6416998915374
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "iteration": 7,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "fd3a66578fa143a8b82ab83c4c3ae255",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2172.081199940294,
+        "stages_ms": {
+          "admission": 0.03240024670958519,
+          "provider": 2171.8876999802887
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "iteration": 8,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "bcbb0d3549a24a8f8cd8b8dcbb3f2722",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2336.669099982828,
+        "stages_ms": {
+          "admission": 0.05970010533928871,
+          "provider": 2336.430700030178
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2
+        }
+      }
+    },
+    {
+      "mode": "disabled",
+      "iteration": 9,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "ee1f982761574c20a52c5c89d73c5734",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2309.730399865657,
+        "stages_ms": {
+          "admission": 0.031100120395421982,
+          "provider": 2309.5637001097202
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2
+        }
+      }
+    },
+    {
+      "mode": "empty_cache",
+      "iteration": 0,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "6a696c8d6ffb46fbbefc55944ade4496",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2489.00179984048,
+        "stages_ms": {
+          "admission": 0.0412999652326107,
+          "identity": 190.37429988384247,
+          "cache_lookup": 0.01890026032924652,
+          "provider": 2298.191400244832,
+          "cache_store": 0.09859958663582802
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2,
+          "cache_writes": 2
+        }
+      }
+    },
+    {
+      "mode": "warm_cache",
+      "iteration": 0,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "919343703e274e579415423545052c3c",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 185.54180022329092,
+        "stages_ms": {
+          "admission": 0.03150012344121933,
+          "identity": 185.17039995640516,
+          "cache_lookup": 0.08569983765482903,
+          "cache_store": 0.04169996827840805
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 2,
+          "cache_misses": 0,
+          "cache_writes": 0
+        }
+      }
+    },
+    {
+      "mode": "empty_cache",
+      "iteration": 1,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "1a0a446ebf664e7bb5aaba81747f71bb",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2424.122099764645,
+        "stages_ms": {
+          "admission": 0.059300102293491364,
+          "identity": 218.97049993276596,
+          "cache_lookup": 0.024099834263324738,
+          "provider": 2204.445100389421,
+          "cache_store": 0.17139967530965805
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2,
+          "cache_writes": 2
+        }
+      }
+    },
+    {
+      "mode": "warm_cache",
+      "iteration": 1,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "e7fee533061146a7b70bd771485fc6c6",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 206.4044000580907,
+        "stages_ms": {
+          "admission": 0.05669984966516495,
+          "identity": 205.88970044627786,
+          "cache_lookup": 0.09590014815330505,
+          "cache_store": 0.03510015085339546
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 2,
+          "cache_misses": 0,
+          "cache_writes": 0
+        }
+      }
+    },
+    {
+      "mode": "empty_cache",
+      "iteration": 2,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "822a5fecbf9b4fb99be17cf92bc8d432",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2519.373900257051,
+        "stages_ms": {
+          "admission": 0.05810009315609932,
+          "identity": 221.81119956076145,
+          "cache_lookup": 0.026099849492311478,
+          "provider": 2296.8847998417914,
+          "cache_store": 0.17010001465678215
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2,
+          "cache_writes": 2
+        }
+      }
+    },
+    {
+      "mode": "warm_cache",
+      "iteration": 2,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "8e698f61e44c458ba8d802ddd43bab06",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 153.7458999082446,
+        "stages_ms": {
+          "admission": 0.05849963054060936,
+          "identity": 153.4234001301229,
+          "cache_lookup": 0.04559988155961037,
+          "cache_store": 0.02659996971487999
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 2,
+          "cache_misses": 0,
+          "cache_writes": 0
+        }
+      }
+    },
+    {
+      "mode": "empty_cache",
+      "iteration": 3,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "bed67a94d1c84435987fb782480d3b06",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2522.795299999416,
+        "stages_ms": {
+          "admission": 0.036499928683042526,
+          "identity": 207.27219991385937,
+          "cache_lookup": 0.025200191885232925,
+          "provider": 2314.9605002254248,
+          "cache_store": 0.09200023487210274
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2,
+          "cache_writes": 2
+        }
+      }
+    },
+    {
+      "mode": "warm_cache",
+      "iteration": 3,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "71cecea55ad94377a393df42c9b331f2",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 180.03319995477796,
+        "stages_ms": {
+          "admission": 0.029799994081258774,
+          "identity": 179.72789984196424,
+          "cache_lookup": 0.05320040509104729,
+          "cache_store": 0.023099593818187714
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 2,
+          "cache_misses": 0,
+          "cache_writes": 0
+        }
+      }
+    },
+    {
+      "mode": "empty_cache",
+      "iteration": 4,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "94d879deebc84550abd486485f79def8",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2447.574299760163,
+        "stages_ms": {
+          "admission": 0.031400006264448166,
+          "identity": 160.3151997551322,
+          "cache_lookup": 0.02369983121752739,
+          "provider": 2286.69280000031,
+          "cache_store": 0.09089987725019455
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2,
+          "cache_writes": 2
+        }
+      }
+    },
+    {
+      "mode": "warm_cache",
+      "iteration": 4,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "5f57dad9d2d64298a19ba7c3b0ad4a5e",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 146.55379997566342,
+        "stages_ms": {
+          "admission": 0.03169989213347435,
+          "identity": 146.0730996914208,
+          "cache_lookup": 0.10140007361769676,
+          "cache_store": 0.028099864721298218
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 2,
+          "cache_misses": 0,
+          "cache_writes": 0
+        }
+      }
+    },
+    {
+      "mode": "empty_cache",
+      "iteration": 5,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "20c191d0f941476ab1ebcd8efab8354d",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2612.928499933332,
+        "stages_ms": {
+          "admission": 0.05779974162578583,
+          "identity": 137.63820007443428,
+          "cache_lookup": 0.024499837309122086,
+          "provider": 2474.740999750793,
+          "cache_store": 0.08169980719685555
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2,
+          "cache_writes": 2
+        }
+      }
+    },
+    {
+      "mode": "warm_cache",
+      "iteration": 5,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "e199a52fa939426aa27e00e550585323",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 158.59859995543957,
+        "stages_ms": {
+          "admission": 0.02690032124519348,
+          "identity": 158.09560008347034,
+          "cache_lookup": 0.10120030492544174,
+          "cache_store": 0.029499642550945282
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 2,
+          "cache_misses": 0,
+          "cache_writes": 0
+        }
+      }
+    },
+    {
+      "mode": "empty_cache",
+      "iteration": 6,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "2e5d11ff99e6488f9cbcc53bd44843c9",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2606.591099873185,
+        "stages_ms": {
+          "admission": 0.05389982834458351,
+          "identity": 194.10289963707328,
+          "cache_lookup": 0.015799887478351593,
+          "provider": 2411.9588998146355,
+          "cache_store": 0.17380015924572945
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2,
+          "cache_writes": 2
+        }
+      }
+    },
+    {
+      "mode": "warm_cache",
+      "iteration": 6,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "e8037071ade247cca826feca7672eb3d",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 155.3974999114871,
+        "stages_ms": {
+          "admission": 0.057099852710962296,
+          "identity": 155.0667998380959,
+          "cache_lookup": 0.053699593991041183,
+          "cache_store": 0.020300038158893585
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 2,
+          "cache_misses": 0,
+          "cache_writes": 0
+        }
+      }
+    },
+    {
+      "mode": "empty_cache",
+      "iteration": 7,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "b2e71190ae94492b94e540b88796c7ea",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2708.959000185132,
+        "stages_ms": {
+          "admission": 0.04119984805583954,
+          "identity": 227.2110995836556,
+          "cache_lookup": 0.024700071662664413,
+          "provider": 2481.086699757725,
+          "cache_store": 0.17370004206895828
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2,
+          "cache_writes": 2
+        }
+      }
+    },
+    {
+      "mode": "warm_cache",
+      "iteration": 7,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "14e39dcce7114c8bb6e01dc1336a4e11",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 226.59960016608238,
+        "stages_ms": {
+          "admission": 0.031299889087677,
+          "identity": 226.0176003910601,
+          "cache_lookup": 0.14030002057552338,
+          "cache_store": 0.03660004585981369
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 2,
+          "cache_misses": 0,
+          "cache_writes": 0
+        }
+      }
+    },
+    {
+      "mode": "empty_cache",
+      "iteration": 8,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "a9545220f8d44302ba0721ee157625db",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2680.2294002845883,
+        "stages_ms": {
+          "admission": 0.06250012665987015,
+          "identity": 229.55549973994493,
+          "cache_lookup": 0.024999957531690598,
+          "provider": 2450.0730000436306,
+          "cache_store": 0.09400025010108948
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2,
+          "cache_writes": 2
+        }
+      }
+    },
+    {
+      "mode": "warm_cache",
+      "iteration": 8,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "c6a988bec6c749e5a74dab5f6281d482",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 174.3704997934401,
+        "stages_ms": {
+          "admission": 0.0342000275850296,
+          "identity": 174.04540022835135,
+          "cache_lookup": 0.05869986489415169,
+          "cache_store": 0.030300114303827286
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 2,
+          "cache_misses": 0,
+          "cache_writes": 0
+        }
+      }
+    },
+    {
+      "mode": "empty_cache",
+      "iteration": 9,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "9030c973508e4536b1b93c1b9f3a7c56",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 2624.154900200665,
+        "stages_ms": {
+          "admission": 0.04879990592598915,
+          "identity": 218.73719990253448,
+          "cache_lookup": 0.025199726223945618,
+          "provider": 2404.8147001303732,
+          "cache_store": 0.10009994730353355
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "provider_calls": 1,
+          "provider_input_count": 2,
+          "cache_writes": 2
+        }
+      }
+    },
+    {
+      "mode": "warm_cache",
+      "iteration": 9,
+      "trace": {
+        "operation": "document_embeddings",
+        "trace_id": "7f04db18fa6345b08658854cfb670c08",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 162.7038000151515,
+        "stages_ms": {
+          "admission": 0.03150012344121933,
+          "identity": 162.36680001020432,
+          "cache_lookup": 0.05989987403154373,
+          "cache_store": 0.035800039768218994
+        },
+        "counts": {
+          "input_count": 4,
+          "unique_count": 2,
+          "deduplicated": 2,
+          "cache_hits": 2,
+          "cache_misses": 0,
+          "cache_writes": 0
+        }
+      }
+    }
+  ],
+  "limits": [
+    "model warmed before all measurements; empty cache is not cold model startup",
+    "disabled first; empty/warm paired; controlled cache state, uncontrolled CPU state",
+    "small corpus and request count; no load/generalization claim",
+    "no queries, generation, retrieval quality, application DB or persistent vectors",
+    "LRU payload byte budget excludes count-bounded Python/key overhead"
+  ]
+}

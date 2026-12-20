@@ -14,11 +14,13 @@ from ai.source_facts import (
     SourceFactIntegrityError,
     SourceFactsUnavailable,
 )
+from ai.telemetry import traced
 from ai.types import SourceExcerpt, SourceFact
 from core.provenance import ProvenanceError
 from data.repositories import ChunkRepository
 
 
+@traced("source_fact_catalogues")
 def source_fact_catalogues(
     session: Session,
     *,

@@ -14,7 +14,11 @@ from datetime import UTC, datetime
 from sqlalchemy.orm import Session
 
 from ai.code_chunking import WORD_POLICY, CodeChunkingError, source_chunks
+from ai.document_embeddings import EmbeddingError
 from ai.embedder import Embedder
+from ai.embedding_cache import EmbeddingScope
+from ai.providers import document_service
+from ai.telemetry import count, stage, traced
 from core.repository_snapshot import SnapshotError, SnapshotManifest, text_hash
 from data.models import Chunk, Document, RepositorySnapshot, Workspace
 from data.snapshots import SnapshotRepository
@@ -115,6 +119,7 @@ def cleanup_retired(
     session.commit()
 
 
+@traced("repository_publish")
 def publish_snapshot(
     session: Session,
     *,
@@ -135,11 +140,14 @@ def publish_snapshot(
         raise SnapshotError("invalid embedding dimension")
     # Revalidate nested content even for manifests constructed programmatically.
     manifest = SnapshotManifest.model_validate_json(manifest.model_dump_json())
-    sid, expected_docs, expected_chunks = _expected_rows(
-        manifest,
-        workspace_id=workspace.id,
-        source_id=source_id,
-    )
+    with stage("prepare"):
+        sid, expected_docs, expected_chunks = _expected_rows(
+            manifest,
+            workspace_id=workspace.id,
+            source_id=source_id,
+        )
+    count("document_count", len(expected_docs))
+    count("chunk_count", len(expected_chunks))
     if not expected_chunks and not allow_empty:
         raise SnapshotError("empty snapshot publication requires allow_empty")
     repo = SnapshotRepository(session, workspace.id)
@@ -189,7 +197,8 @@ def publish_snapshot(
             raise SnapshotError("same commit was staged with different content/policy/profile")
         if snapshot.state == "ready" and source.sync_cursor != manifest.commit and not restore:
             raise SnapshotError("retired snapshot requires explicit restore")
-        session.commit()  # Durable staging exists before any external vector write.
+        with stage("staging_commit"):
+            session.commit()  # Durable staging exists before any external vector write.
         # Fresh transient expectations cannot be mutated through persisted ORM identities.
         _, expected_docs, expected_chunks = _expected_rows(
             manifest,
@@ -238,9 +247,19 @@ def publish_snapshot(
                 "token_count",
             ),
         )
+        service = document_service(embedder)
         for offset in range(0, len(chunks), 32):
             batch = chunks[offset : offset + 32]
-            vectors = embedder.embed_documents([c.text for c in batch])
+            with stage("embedding"):
+                try:
+                    vectors = service.embed_documents(
+                        [c.text for c in batch],
+                        scope=EmbeddingScope(workspace.id, knowledge_base_id, source_id),
+                    )
+                except EmbeddingError as exc:
+                    raise SnapshotError(
+                        "invalid embedding vectors or unavailable embedding provider"
+                    ) from exc
             if len(vectors) != len(batch) or any(
                 len(v) != embedder.dim
                 or not all(math.isfinite(x) for x in v)
@@ -248,42 +267,45 @@ def publish_snapshot(
                 for v in vectors
             ):
                 raise SnapshotError("invalid embedding vectors")
-            store.upsert(
-                snapshot_namespace(workspace.pinecone_namespace, sid),
-                [
-                    VectorRecord(
-                        str(c.id),
-                        vector,
-                        {
-                            "workspace_id": str(workspace.id),
-                            "knowledge_base_id": str(knowledge_base_id),
-                            "document_id": str(c.document_id),
-                            "repository_commit": manifest.commit,
-                            "snapshot_id": str(sid),
-                        },
-                    )
-                    for c, vector in zip(batch, vectors, strict=True)
-                ],
-            )
+            with stage("vector_upsert"):
+                store.upsert(
+                    snapshot_namespace(workspace.pinecone_namespace, sid),
+                    [
+                        VectorRecord(
+                            str(c.id),
+                            vector,
+                            {
+                                "workspace_id": str(workspace.id),
+                                "knowledge_base_id": str(knowledge_base_id),
+                                "document_id": str(c.document_id),
+                                "repository_commit": manifest.commit,
+                                "snapshot_id": str(sid),
+                            },
+                        )
+                        for c, vector in zip(batch, vectors, strict=True)
+                    ],
+                )
             for chunk in batch:
                 chunk.embedded_at = datetime.now(UTC)
         snapshot.state = "ready"
         session.flush()
         if not repo.activate(source_id, manifest.commit, expected_head):
             raise SnapshotError("publication lost its active-commit precondition")
-        session.commit()  # Ready state + head pointer become visible together.
+        with stage("activation_commit"):
+            session.commit()  # Ready state + head pointer become visible together.
     except Exception:
         session.rollback()
         raise
     cleanup_pending = False
     try:
-        cleanup_retired(
-            session,
-            workspace=workspace,
-            knowledge_base_id=knowledge_base_id,
-            source_id=source_id,
-            store=store,
-        )
+        with stage("retired_cleanup"):
+            cleanup_retired(
+                session,
+                workspace=workspace,
+                knowledge_base_id=knowledge_base_id,
+                source_id=source_id,
+                store=store,
+            )
     except Exception:
         session.rollback()
         cleanup_pending = True  # Publication already committed; rerunning repairs cleanup.
