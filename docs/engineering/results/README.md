@@ -453,3 +453,40 @@ boundaries, literal path prefixes, filtering before capacity, corruption/changed
 Unicode clipping, real API/CLI/MCP parity, and wrong response echoes. See
 [Lesson 16](../16-bounded-code-search.md) and
 [ADR 0013](../decisions/0013-bounded-lexical-code-search.md).
+
+## HNSW/ANN and vector quantization studies — 2026-12-21
+
+The paired [ANN report](2026-12-21-ann-study.json) and
+[quantization report](2026-12-21-quantization-study.json) use a committed
+[FP32 Nomic bundle](../../../evals/datasets/kt_developer_v1_nomic_vectors.npz): 79 passages
+at 768 dimensions and 24 development queries, with full dataset/source/model/prefix/query
+identity. The 299,280-byte archive enables offline reruns. Preparing it took 101.52 s,
+excluded from index timing. The six reserved test queries remain unevaluated.
+
+Both studies also use independent normalized Gaussian vectors: 8,192 documents and
+128 queries at 128 dimensions, seed 20261220. Each variant has 120 timed KT requests
+(five repeats) and 384 synthetic requests (three repeats), plus one excluded warmup.
+Detected BLAS/OpenMP pools and Faiss are controlled to one thread. Timings include wrapper
+validation/native search and optional reranking, without embedding, SQL, network, or
+generation. The reports preserve every sample/ranking and measured code/input identities.
+
+In the ANN study, exact KT p50/p95 is 0.0424/0.0720 ms with nDCG@5 0.6176. M8/ef8 loses
+exact neighbors (recall 0.9333) even while development nDCG slightly increases to 0.6233,
+illustrating that neighbor and relevance quality differ. On synthetic data, M16/ef32 gives
+recall 0.5406 at p50 0.0983 ms versus exact 0.1612 ms. M16/ef128 reaches 0.8969 at
+0.2179 ms and consumes more serialized bytes. No production tuning follows.
+
+All quantized KT variants retain tested exact neighbors and nDCG. Exact/SQ8 p50 is
+0.0431/0.0957 ms; native serialized bytes are 242,733/66,897. Fourfold exact reranking
+retains another 242,688 FP32 bytes, increasing counted SQ8 payload to 309,585. Synthetic
+SQ8 recall is 0.9844, while HNSW+SQ8 is 0.5469. Reranking restores the tested exact sets
+but costs 5,243,985 bytes including originals versus exact 4,194,349; this is not a general
+candidate-coverage guarantee. FP16/SQ8 are slower than FP32 here despite smaller encodings.
+
+Serialized size plus retained originals is not peak RSS. These are warm serial CPU studies
+with small development labels awaiting review and a separate unlabeled synthetic workload,
+not production service/scale/agent results. Existing providers, precision, and defaults stay
+unchanged. All 474 tests, Ruff, mypy (156 files), and lock consistency pass locally. See
+[Lesson 17](../17-ann-recall-and-hnsw.md), [Lesson 18](../18-vector-quantization.md),
+[ADR 0014](../decisions/0014-offline-hnsw-study.md), and
+[ADR 0015](../decisions/0015-vector-quantization-study.md).

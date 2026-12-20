@@ -1,6 +1,6 @@
 # KT engineering roadmap
 
-Updated: 2026-12-20. Starting checkout: `77ed967`.
+Updated: 2026-12-21. Starting checkout: `77ed967`.
 
 Build the ability to independently design, implement, evaluate, debug, and operate evidence-aware
 retrieval and developer tools. KT is our working system. Each milestone must improve an actual
@@ -335,10 +335,30 @@ inventing a universal target or summing unrelated metrics into a single winner s
 - [ ] Complete independent code-search quality labels/comparisons, persistent indexing,
   pagination, other languages/history, a real agent/IDE demo, teach-back, and service gates.
 
-Next implementation: a controlled ANN recall/quantization study against exact retrieval,
-with recorded quality, p50/p95, resource, and scale limits for Patric's performance request. Independent
+- [x] Build an optional, offline-only Faiss experiment adapter and a committed, validated
+  FP32 Nomic bundle: 79 passages, 24 development queries, pinned source/dataset/model identities.
+  The six reserved test queries remain unevaluated. Models are unnecessary for reruns.
+- [x] Complete [Lesson 17: HNSW/ANN](17-ann-recall-and-hnsw.md): compare exact neighbors
+  with M8/M16 and efSearch8/32/128 at fixed construction budget, on KT and an independent
+  8,192-vector synthetic workload. Separate neighbor agreement from relevance judgments.
+- [x] Complete [Lesson 18: vector quantization](18-vector-quantization.md): compare FP32,
+  FP16, SQ8, HNSW+SQ8, and SQ8 with exact candidate reranking; account for retained FP32
+  originals instead of equating compressed index bytes with process-memory savings.
+- [x] Record paired reports with controlled native BLAS/OpenMP threads, seeded/shuffled
+  order, 120 KT/384 synthetic timed requests per variant, p50/p95, build/size/error/rankings,
+  and source/input fences. Preserve existing providers/defaults; these are offline studies.
+- [x] Validate native correctness, cosine interoperation, all encodings, limits, thread
+  restoration, development-only artifact identity, offline reports, and changed-input refusal:
+  474 tests, Ruff, mypy (156 files), and lock consistency pass. CI installs the optional extra.
+- [ ] Complete representative scale/concurrency/RSS/service measurements, supported provider
+  rollout/rollback/update/delete/filter gates, independent labels, and both teach-backs.
+
+Next implementation: connector update/delete freshness and derived-cache invalidation,
+continuing the source-consistency and operational gates. Independent
 claim labels and full-answer evaluation stay open. AST promotion stays gated on a separately measured
 context/selection improvement; source provenance alone is not entailment. The
+[quantization lesson](18-vector-quantization.md),
+[ANN lesson](17-ann-recall-and-hnsw.md),
 [code-search lesson](16-bounded-code-search.md),
 [import/reference lesson](15-python-import-reference-discovery.md),
 [MCP/workflow lesson](14-mcp-and-resumable-investigations.md),
