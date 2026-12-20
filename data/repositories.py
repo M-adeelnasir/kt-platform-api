@@ -494,6 +494,30 @@ class ChunkRepository(ScopedRepository):
         stmt = self._for_kb(knowledge_base_id).order_by(Chunk.id).limit(limit)
         return self._session.scalars(stmt).all()
 
+    def symbol_candidates(
+        self,
+        knowledge_base_id: uuid.UUID,
+        *,
+        name: str,
+        limit: int,
+        path: str | None = None,
+        source_id: uuid.UUID | None = None,
+    ) -> Sequence[Chunk]:
+        if not name or not 1 <= limit <= 33:
+            raise ValueError("invalid symbol candidate limits")
+        stmt = self._for_kb(knowledge_base_id).where(
+            Source.type == "repository_snapshot",
+            func.lower(Document.repository_path).endswith(".py"),
+            Chunk.text.contains(name.rsplit(".", 1)[-1], autoescape=True),
+        )
+        if path is not None:
+            stmt = stmt.where(Document.repository_path == path)
+        if source_id is not None:
+            stmt = stmt.where(Source.id == source_id)
+        return self._session.scalars(
+            stmt.order_by(Document.repository_path, Chunk.ordinal, Chunk.id).limit(limit)
+        ).all()
+
     def get_many(
         self, chunk_ids: Sequence[uuid.UUID], *, knowledge_base_id: uuid.UUID | None = None
     ) -> dict[uuid.UUID, Chunk]:

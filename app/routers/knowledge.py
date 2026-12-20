@@ -14,7 +14,7 @@ from ai.nli import VerificationError
 from ai.rag import answer_question
 from ai.reranker import RerankingError
 from ai.retrieval import RetrievalCapacityError
-from ai.types import GroundedAnswer, SourceExcerpt
+from ai.types import GroundedAnswer, SourceExcerpt, SymbolSearchResult
 from app.deps import RequestContext, db_session, get_request_context
 from app.schemas import (
     AskRequest,
@@ -28,6 +28,7 @@ from app.schemas import (
     OnboardingViewOut,
     UnansweredQuestionOut,
 )
+from core.code_discovery import SYMBOL_PATTERN, find_symbol
 from core.provenance import ProvenanceError, verified_sources
 from data.repositories import (
     EmployeeRepository,
@@ -129,6 +130,34 @@ def ask(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Knowledge search is temporarily unavailable.",
+        ) from exc
+
+
+@router.get("/{kb_id}/symbols", response_model=SymbolSearchResult)
+def lookup_symbol(
+    kb_id: uuid.UUID,
+    name: str = Query(min_length=1, max_length=128, pattern=f"^(?:{SYMBOL_PATTERN})$"),
+    path: str | None = Query(default=None, max_length=384),
+    source_id: uuid.UUID | None = Query(default=None),
+    ctx: RequestContext = Depends(get_request_context),
+    session: Session = Depends(db_session),
+) -> SymbolSearchResult:
+    _require_kb(session, ctx, kb_id)
+    try:
+        return find_symbol(
+            session,
+            workspace_id=ctx.workspace_id,
+            knowledge_base_id=kb_id,
+            name=name,
+            path=path,
+            source_id=source_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (RetrievalCapacityError, ProvenanceError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Symbol lookup unavailable; narrow the filters or check source integrity.",
         ) from exc
 
 

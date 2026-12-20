@@ -367,3 +367,18 @@ retrieval-quality results. Cache reuse stays disabled by default.
 All 346 tests, Ruff, and mypy (133 files) pass. Earlier approval-review timeouts are resolved.
 See [Lesson 12](../12-embedding-cache-and-traces.md) and
 [ADR 0009](../decisions/0009-document-embedding-cache.md).
+
+## Read-only developer tools — 2026-12-20
+
+The [code-discovery smoke](2026-12-20-code-discovery-smoke.json) captures committed
+`ai/retrieval.py` at `632356b`, publishes with real Nomic embeddings to isolated storage,
+and exercises the symbol API and GET-only CLI through the actual FastAPI TestClient.
+The CLI symbol result equals the API result, every match carries the captured revision,
+and source fetch returns original current text. The combined API/CLI section takes
+171.60 ms for this single example. No generation or production DB/vector writes occur.
+
+This is functional evidence for restricted positive definition lookup. It is not a
+network-server, scale, retrieval-quality, MCP, or coding-agent evaluation. The API marks
+coverage incomplete. 358 tests pass with AI services unavailable; Ruff and mypy (136 files)
+pass. CI configuration now covers Windows/Linux, but hosted execution remains pending.
+See [Lesson 13](../13-read-only-developer-tools.md).

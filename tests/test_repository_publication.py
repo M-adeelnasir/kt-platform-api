@@ -830,3 +830,134 @@ def test_ordinary_ingestion_cache_keeps_new_vector_ids_and_checks_source_scope(
             text="private",
         )
     assert len(provider.calls) == 1
+
+
+@pytest.mark.parametrize("policy", [WORD_POLICY, AST_POLICY])
+def test_symbol_tool_returns_current_definition_and_original_source_without_ai(
+    environment: Environment,
+    monkeypatch: pytest.MonkeyPatch,
+    policy: ChunkPolicy,
+) -> None:
+    env, store = environment, FaultStore()
+    publish(
+        env,
+        manifest(
+            "1",
+            {"src/code.py": "class Client:\n    async def fetch(self, n=5): return n\n"},
+            policy=policy,
+        ),
+        store,
+    )
+    unavailable = Mock(side_effect=AssertionError("symbol tools must not call AI"))
+    monkeypatch.setattr("ai.rag.get_embedder", unavailable)
+    monkeypatch.setattr("ai.rag.get_llm", unavailable)
+    response = client(env).get(
+        f"/knowledge-bases/{env.kb.id}/symbols", params={"name": "Client.fetch"}
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["complete"] is False and len(result["matches"]) == 1
+    fact = result["matches"][0]
+    assert fact["operation"] == "python_definition" and fact["parameter"] is None
+    assert fact["source"]["commit"] == "1" * 40 and fact["source"]["start_line"] == 2
+    original = client(env).get(f"/knowledge-bases/{env.kb.id}/sources/chunks/{fact['chunk_id']}")
+    assert original.status_code == 200 and "async def fetch" in original.json()["text"]
+    unavailable.assert_not_called()
+
+
+def test_symbol_tools_reject_history_wrong_scopes_and_support_explicit_filters(
+    environment: Environment,
+) -> None:
+    env, store = environment, FaultStore()
+    publish(env, manifest("1", {"src/a.py": "def retired(): pass\n"}), store)
+    publish(
+        env,
+        manifest("2", {"src/a.py": "def current(): pass\n", "src/b.py": "def current(): pass\n"}),
+        store,
+    )
+    api = client(env)
+    route = f"/knowledge-bases/{env.kb.id}/symbols"
+    assert api.get(route, params={"name": "retired"}).json()["matches"] == []
+    assert len(api.get(route, params={"name": "current"}).json()["matches"]) == 2
+    filtered = api.get(
+        route, params={"name": "current", "path": "src/b.py", "source_id": str(env.source.id)}
+    )
+    assert len(filtered.json()["matches"]) == 1
+    assert filtered.json()["matches"][0]["source"]["path"] == "src/b.py"
+    assert (
+        api.get(route, params={"name": "current", "source_id": str(uuid.uuid4())}).json()["matches"]
+        == []
+    )
+    assert (
+        api.get(f"/knowledge-bases/{env.other_kb.id}/symbols", params={"name": "current"}).json()[
+            "matches"
+        ]
+        == []
+    )
+    assert (
+        api.get(f"/knowledge-bases/{uuid.uuid4()}/symbols", params={"name": "current"}).status_code
+        == 404
+    )
+
+
+@pytest.mark.parametrize(
+    "params", [{"name": "f", "path": "../src/a.py"}, {"name": "f()"}, {"name": "x%"}]
+)
+def test_symbol_tool_rejects_nonliteral_names_and_paths(
+    environment: Environment, params: dict[str, str]
+) -> None:
+    assert (
+        client(environment)
+        .get(f"/knowledge-bases/{environment.kb.id}/symbols", params=params)
+        .status_code
+        == 422
+    )
+
+
+def test_symbol_tool_marks_unsupported_ambiguous_and_partial_definitions_unresolved(
+    environment: Environment,
+) -> None:
+    env, store = environment, FaultStore()
+    publish(
+        env,
+        manifest(
+            "1",
+            {
+                "src/a.py": "def repeated(): pass\ndef repeated(): pass\n",
+                "src/b.py": "if True:\n    def conditional(): pass\n",
+            },
+        ),
+        store,
+    )
+    api = client(env)
+    for name in ("repeated", "conditional", "nonexistent"):
+        result = api.get(f"/knowledge-bases/{env.kb.id}/symbols", params={"name": name}).json()
+        assert result["matches"] == [] and result["complete"] is False
+
+
+def test_symbol_tool_capacity_and_integrity_fail_explicitly(environment: Environment) -> None:
+    env, store = environment, FaultStore()
+    publish(
+        env, manifest("1", {f"src/a{i:02}.py": "def shared(): pass\n" for i in range(33)}), store
+    )
+    api = client(env)
+    assert (
+        api.get(f"/knowledge-bases/{env.kb.id}/symbols", params={"name": "shared"}).status_code
+        == 503
+    )
+    result = api.get(
+        f"/knowledge-bases/{env.kb.id}/symbols", params={"name": "shared", "path": "src/a00.py"}
+    )
+    assert result.status_code == 200 and len(result.json()["matches"]) == 1
+    chunk_id = uuid.UUID(result.json()["matches"][0]["chunk_id"])
+    chunk = ChunkRepository(env.session, env.workspace.id).get_many(
+        [chunk_id], knowledge_base_id=env.kb.id
+    )[chunk_id]
+    chunk.text += " tampered"
+    env.session.commit()
+    assert (
+        api.get(
+            f"/knowledge-bases/{env.kb.id}/symbols", params={"name": "shared", "path": "src/a00.py"}
+        ).status_code
+        == 503
+    )

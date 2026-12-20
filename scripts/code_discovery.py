@@ -1,0 +1,66 @@
+"""Read-only HTTP CLI for scoped current symbols and exact source evidence.
+
+uv run python -m scripts.code_discovery --kb-id UUID find-symbol Client.fetch
+uv run python -m scripts.code_discovery --kb-id UUID get-source CHUNK_UUID
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import uuid
+
+import httpx
+from pydantic import ValidationError
+
+from ai.types import SourceExcerpt, SymbolSearchResult
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base-url", default="http://localhost:8000")
+    parser.add_argument("--kb-id", type=uuid.UUID, required=True)
+    commands = parser.add_subparsers(dest="command", required=True)
+    find = commands.add_parser("find-symbol")
+    find.add_argument("name")
+    find.add_argument("--path")
+    find.add_argument("--source-id", type=uuid.UUID)
+    source = commands.add_parser("get-source")
+    source.add_argument("chunk_id", type=uuid.UUID)
+    args = parser.parse_args(argv)
+    if args.command == "find-symbol":
+        route = f"/knowledge-bases/{args.kb_id}/symbols"
+        params = {"name": args.name}
+        if args.path:
+            params["path"] = args.path
+        if args.source_id:
+            params["source_id"] = str(args.source_id)
+    else:
+        route = f"/knowledge-bases/{args.kb_id}/sources/chunks/{args.chunk_id}"
+        params = {}
+    try:
+        with httpx.Client(timeout=10, follow_redirects=False) as client:
+            with client.stream("GET", args.base_url.rstrip("/") + route, params=params) as response:
+                response.raise_for_status()
+                body = bytearray()
+                for block in response.iter_bytes(8192):
+                    body.extend(block)
+                    if len(body) > 131072:
+                        raise ValueError("source tool response exceeded byte budget")
+        model = SymbolSearchResult if args.command == "find-symbol" else SourceExcerpt
+        result = model.model_validate_json(bytes(body))
+        print(json.dumps(result.model_dump(), indent=2, ensure_ascii=False))
+        return 0
+    except httpx.HTTPStatusError as exc:
+        print(f"Code lookup failed: HTTP {exc.response.status_code}", file=sys.stderr)
+    except (httpx.HTTPError, ValueError, ValidationError):
+        print(
+            "Code lookup failed: connection, response schema, or response budget error",
+            file=sys.stderr,
+        )
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

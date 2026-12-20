@@ -97,6 +97,8 @@ The [source-fact lesson](docs/engineering/11-python-source-facts.md) adds bounde
 definition/default checks and server-rendered, revision-linked syntax claims.
 The [embedding cache lesson](docs/engineering/12-embedding-cache-and-traces.md) adds bounded
 document batches, scoped reuse, stage traces, and a measured empty/warm-cache tradeoff.
+The [developer-tool lesson](docs/engineering/13-read-only-developer-tools.md) adds current
+Python symbol/source lookup through a read-only API/CLI and Windows/Linux CI configuration.
 The roadmap distinguishes implemented behavior from planned capabilities and measured results.
 
 ## Tech stack

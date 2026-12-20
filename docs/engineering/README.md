@@ -273,9 +273,25 @@ inventing a universal target or summing unrelated metrics into a single winner s
 - [ ] Complete workload/load/deadline budgets, cross-worker purge policy, real DB/vector
   measurement, ANN/quantization study, independent quality review, and cache teach-back.
 
-Next implementation: automated delivery checks and bounded read-only developer discovery. Independent
+- [x] Add current, scoped, bounded Python definition lookup through API and GET-only CLI,
+  preserving exact source provenance and explicit incomplete-coverage semantics.
+- [x] Test both chunk policies, retired/current sources, scope/path filters, malformed
+  inputs, capacity/integrity errors, and CLI bounds; 358 tests and mypy (136 files) pass.
+- [x] Exercise real Git/Nomic publication and actual API/CLI symbol/source reads using
+  isolated storage; see [Lesson 13](13-read-only-developer-tools.md) and
+  [ADR 0010](decisions/0010-symbol-tools-and-quality-checks.md).
+- [x] Add pinned Windows/Linux CI quality configuration and validate equivalent local
+  tests without AI services. Hosted workflow execution and branch protection remain pending.
+- [ ] Complete persistent/multi-file symbol and reference discovery, pagination/cancel,
+  MCP/IDE/agent integration, bounded workflow orchestration, real auth/service/load gates,
+  and independent learning/label review. These slices do not complete milestones 9–12.
+
+Next implementation: versioned read-only MCP/tool contracts, then bounded investigation
+state with retries, cancellation, and resume. Independent
 claim labels and full-answer evaluation stay open. AST promotion stays gated on a separately measured
 context/selection improvement; source provenance alone is not entailment. The
+[developer-tool lesson](13-read-only-developer-tools.md),
+[cache lesson](12-embedding-cache-and-traces.md),
 [source-fact lesson](11-python-source-facts.md), [claim lesson](10-claim-verification.md),
 [AST lesson](09-python-ast-chunking.md),
 [provenance lesson](08-versioned-source-provenance.md),

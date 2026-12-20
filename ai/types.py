@@ -81,6 +81,14 @@ class SourceFact(BaseModel):
     source: SourceReference
 
 
+class SymbolSearchResult(BaseModel):
+    name: str
+    mode: Literal["current_direct_python_syntax"] = "current_direct_python_syntax"
+    complete: Literal[False] = False
+    candidate_chunks_checked: int
+    matches: list[SourceFact]
+
+
 class EvidenceCheck(BaseModel):
     chunk_id: str
     status: VerificationStatus

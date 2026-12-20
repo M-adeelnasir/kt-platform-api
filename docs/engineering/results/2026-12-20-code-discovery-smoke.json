@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-20T18:34:36.378952+00:00",
+  "snapshot_commit": "632356b24368924425329f07e1320ec69a999dc3",
+  "snapshot_tree": "bbe3c7b171d2ac49c1c49d64a00231befc8acaa2",
+  "manifest_sha256": "dae9c51e6ad10e0f9bf1ff2b4da6eccd70b7eb8ecc715215b8dc50ce5e528f05",
+  "chunking_policy": "git-python-ast450-v1",
+  "include": [
+    "ai/retrieval.py"
+  ],
+  "publication": {
+    "source_id": "df27b772-c2d8-54e4-a5d8-b7b14a6952fc",
+    "snapshot_id": "9c51e4f4-8c79-543f-a229-b863a8755c50",
+    "commit": "632356b24368924425329f07e1320ec69a999dc3",
+    "files": 1,
+    "chunks": 4,
+    "cleanup_pending": false
+  },
+  "question": "What default word-window size and overlap are configured?",
+  "embed_model": "nomic-embed-text:latest",
+  "embed_digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+  "embed_dim": 768,
+  "document_prefix": "search_document: ",
+  "query_prefix": "search_query: ",
+  "embedding_truncate": false,
+  "publication_ms": 3196.1023001931608,
+  "retrieval_ms": 95.90670000761747,
+  "source_lookup_ms": 10.581099893897772,
+  "evidence": [
+    {
+      "chunk_id": "3114262e-8f5e-5e41-a9cc-ff9fa2cab924",
+      "document_id": "1896bbc7-a0f9-54d6-aa50-c55a5cf1a79d",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "632356b24368924425329f07e1320ec69a999dc3",
+        "blob": "639a63a05856b602861d26f9db6b0b97d7672450",
+        "path": "ai/retrieval.py",
+        "content_sha256": "3762acf5bf3873921606948c40aca3adf007fa340162fa6556d65ae2360ef37d",
+        "start_char": 1844,
+        "end_char": 3991,
+        "start_line": 50,
+        "end_line": 98,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "retrieve_candidates"
+      },
+      "text": "@traced(\"candidate_retrieval\")\ndef retrieve_candidates(\n    query: str,\n    *,\n    embedder: Embedder | None,\n    store: VectorStore | None,\n    namespace: str,\n    top_k: int,\n    metadata_filter: dict[str, object] | None = None,\n    mode: RetrievalMode = \"dense\",\n    lexical_index: BM25Index | None = None,\n    candidate_k: int = 40,\n    rank_constant: int = 60,\n) -> list[VectorMatch]:\n    if not namespace:\n        raise ValueError(\"namespace is required for retrieval\")\n    if type(top_k) is not int or top_k < 1:\n        raise ValueError(\"top_k must be a positive integer\")\n    if mode not in (\"dense\", \"lexical\", \"hybrid\"):\n        raise ValueError(\"unknown retrieval mode\")\n    if mode != \"dense\" and (lexical_index is None or lexical_index.namespace != namespace):\n        raise ValueError(\"a matching scoped lexical index is required\")\n    if mode == \"hybrid\" and (type(candidate_k) is not int or candidate_k < top_k):\n        raise ValueError(\"candidate_k must be an integer >= top_k\")\n    if type(rank_constant) is not int or rank_constant < 1:\n        raise ValueError(\"rank_constant must be a positive integer\")\n    limit = candidate_k if mode == \"hybrid\" else top_k\n    dense: list[VectorMatch] = []\n    if mode != \"lexical\":\n        if embedder is None or store is None:\n            raise ValueError(\"dense retrieval requires an embedder and vector store\")\n        with stage(\"query_embedding\"):\n            vector = embedder.embed_query(query)\n        with stage(\"dense_search\"):\n            dense = store.query(namespace, vector, top_k=limit, metadata_filter=metadata_filter)\n    with stage(\"lexical_search\"):\n        lexical = (\n            lexical_index.query(namespace, query, top_k=limit, metadata_filter=metadata_filter)\n            if mode != \"dense\" and lexical_index is not None\n            else []\n        )\n    count(\"dense_candidates\", len(dense))\n    count(\"lexical_candidates\", len(lexical))\n    if mode == \"dense\":\n        return dense\n    if mode == \"lexical\":\n        return lexical\n    with stage(\"rank_fusion\"):\n        return reciprocal_rank_fusion([dense, lexical], top_k=top_k, rank_constant=rank_constant)\n",
+      "is_current": true
+    },
+    {
+      "chunk_id": "8645c152-1a31-52b5-a8ca-710306738507",
+      "document_id": "1896bbc7-a0f9-54d6-aa50-c55a5cf1a79d",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "632356b24368924425329f07e1320ec69a999dc3",
+        "blob": "639a63a05856b602861d26f9db6b0b97d7672450",
+        "path": "ai/retrieval.py",
+        "content_sha256": "3762acf5bf3873921606948c40aca3adf007fa340162fa6556d65ae2360ef37d",
+        "start_char": 609,
+        "end_char": 734,
+        "start_line": 21,
+        "end_line": 22,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "RetrievalCapacityError"
+      },
+      "text": "class RetrievalCapacityError(RuntimeError):\n    \"\"\"The scoped corpus exceeds the configured application-side BM25 budget.\"\"\"\n",
+      "is_current": true
+    },
+    {
+      "chunk_id": "8b53dab0-5031-5ed0-b78b-ecaa6ae334ea",
+      "document_id": "1896bbc7-a0f9-54d6-aa50-c55a5cf1a79d",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "632356b24368924425329f07e1320ec69a999dc3",
+        "blob": "639a63a05856b602861d26f9db6b0b97d7672450",
+        "path": "ai/retrieval.py",
+        "content_sha256": "3762acf5bf3873921606948c40aca3adf007fa340162fa6556d65ae2360ef37d",
+        "start_char": 0,
+        "end_char": 609,
+        "start_line": 1,
+        "end_line": 20,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": null
+      },
+      "text": "\"\"\"Shared candidate search used by the live RAG path and fixture evaluations.\n\nDatabase hydration and fixture labels remain adapter-specific. Lexical statistics\nare scope-filtered before scoring; fusion uses ranks rather than incomparable scores.\n\"\"\"\n\nfrom __future__ import annotations\n\nfrom collections import defaultdict\nfrom collections.abc import Sequence\nfrom typing import Literal\n\nfrom ai.embedder import Embedder\nfrom ai.lexical import BM25Index\nfrom ai.telemetry import count, stage, traced\nfrom vector.client import VectorMatch, VectorStore\n\nRetrievalMode = Literal[\"dense\", \"lexical\", \"hybrid\"]\n\n\n",
+      "is_current": true
+    }
+  ],
+  "storage": "isolated SQLite with JSON-compatible DDL + exact cosine vectors",
+  "live_retrieval_adapter_exercised": true,
+  "answer_generation_run": false,
+  "source_facts": [],
+  "source_fact_challenges": [],
+  "generation": null,
+  "symbol_tools": {
+    "symbol": "reciprocal_rank_fusion",
+    "api_result": {
+      "name": "reciprocal_rank_fusion",
+      "mode": "current_direct_python_syntax",
+      "complete": false,
+      "candidate_chunks_checked": 2,
+      "matches": [
+        {
+          "id": "sf_4b6787eb1b06908ed39d861d20e5179e68a8f161c6339a8286f7d83f5c294ac3",
+          "chunk_id": "b8d63b44-e77f-53d5-93be-8bc18fa89350",
+          "operation": "python_definition",
+          "symbol": "reciprocal_rank_fusion",
+          "parameter": null,
+          "text": "Source ` ai/retrieval.py ` at commit ` 632356b24368924425329f07e1320ec69a999dc3 ` (lines 25-47) contains the Python function definition ` reciprocal_rank_fusion `.",
+          "source": {
+            "repository_key": "kt-platform-api",
+            "commit": "632356b24368924425329f07e1320ec69a999dc3",
+            "blob": "639a63a05856b602861d26f9db6b0b97d7672450",
+            "path": "ai/retrieval.py",
+            "content_sha256": "3762acf5bf3873921606948c40aca3adf007fa340162fa6556d65ae2360ef37d",
+            "start_char": 736,
+            "end_char": 1841,
+            "start_line": 25,
+            "end_line": 47,
+            "chunking_policy": "git-python-ast450-v1",
+            "symbol": "reciprocal_rank_fusion"
+          }
+        }
+      ]
+    },
+    "cli_find_symbol": {
+      "name": "reciprocal_rank_fusion",
+      "mode": "current_direct_python_syntax",
+      "complete": false,
+      "candidate_chunks_checked": 2,
+      "matches": [
+        {
+          "id": "sf_4b6787eb1b06908ed39d861d20e5179e68a8f161c6339a8286f7d83f5c294ac3",
+          "chunk_id": "b8d63b44-e77f-53d5-93be-8bc18fa89350",
+          "operation": "python_definition",
+          "symbol": "reciprocal_rank_fusion",
+          "parameter": null,
+          "text": "Source ` ai/retrieval.py ` at commit ` 632356b24368924425329f07e1320ec69a999dc3 ` (lines 25-47) contains the Python function definition ` reciprocal_rank_fusion `.",
+          "source": {
+            "repository_key": "kt-platform-api",
+            "commit": "632356b24368924425329f07e1320ec69a999dc3",
+            "blob": "639a63a05856b602861d26f9db6b0b97d7672450",
+            "path": "ai/retrieval.py",
+            "content_sha256": "3762acf5bf3873921606948c40aca3adf007fa340162fa6556d65ae2360ef37d",
+            "start_char": 736,
+            "end_char": 1841,
+            "start_line": 25,
+            "end_line": 47,
+            "chunking_policy": "git-python-ast450-v1",
+            "symbol": "reciprocal_rank_fusion"
+          }
+        }
+      ]
+    },
+    "cli_get_source": {
+      "chunk_id": "b8d63b44-e77f-53d5-93be-8bc18fa89350",
+      "document_id": "1896bbc7-a0f9-54d6-aa50-c55a5cf1a79d",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "632356b24368924425329f07e1320ec69a999dc3",
+        "blob": "639a63a05856b602861d26f9db6b0b97d7672450",
+        "path": "ai/retrieval.py",
+        "content_sha256": "3762acf5bf3873921606948c40aca3adf007fa340162fa6556d65ae2360ef37d",
+        "start_char": 736,
+        "end_char": 1842,
+        "start_line": 25,
+        "end_line": 47,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "reciprocal_rank_fusion"
+      },
+      "text": "def reciprocal_rank_fusion(\n    rankings: Sequence[Sequence[VectorMatch]], *, top_k: int, rank_constant: int = 60\n) -> list[VectorMatch]:\n    if type(top_k) is not int or top_k < 1 or type(rank_constant) is not int or rank_constant < 1:\n        raise ValueError(\"top_k and rank_constant must be positive integers\")\n    scores: dict[str, float] = defaultdict(float)\n    originals: dict[str, VectorMatch] = {}\n    ranks: dict[str, dict[str, int]] = defaultdict(dict)\n    for branch, ranking in enumerate(rankings):\n        seen: set[str] = set()\n        for rank, match in enumerate(ranking, start=1):\n            if match.id in seen:\n                continue\n            seen.add(match.id)\n            originals.setdefault(match.id, match)\n            ranks[match.id][f\"rrf_branch_{branch}_rank\"] = rank\n            scores[match.id] += 1.0 / (rank_constant + rank)\n    return [\n        VectorMatch(\n            rid, score, {**originals[rid].metadata, **ranks[rid], \"retrieval_score_type\": \"rrf\"}\n        )\n        for rid, score in sorted(scores.items(), key=lambda item: (-item[1], item[0]))[:top_k]\n    ]\n",
+      "is_current": true
+    },
+    "elapsed_ms": 171.6012000106275,
+    "acceptance_check_passed": true,
+    "transport": "FastAPI and CLI through in-process TestClient; no network server"
+  },
+  "production_database_or_vectors_written": false,
+  "quality_or_load_benchmark": false,
+  "implementation_sha256": "00c62c46fcdfd71bd7f97d416a1fb9ce7d2e27a9bc71828843f416a543a6477b",
+  "implementation_starting_revision": "632356b24368924425329f07e1320ec69a999dc3",
+  "python": "3.12.10",
+  "platform": "Windows-11-10.0.26300-SP0"
+}

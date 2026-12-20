@@ -131,7 +131,14 @@ class PythonSourceIndex:
             )
         ]
 
-    def facts_for(self, chunk_id: str, reference: SourceReference) -> tuple[SourceFact, ...]:
+    def facts_for(
+        self,
+        chunk_id: str,
+        reference: SourceReference,
+        *,
+        symbol: str | None = None,
+        definitions_only: bool = False,
+    ) -> tuple[SourceFact, ...]:
         if (
             reference.content_sha256 != self.sha256
             or not reference.path.lower().endswith(".py")
@@ -143,7 +150,8 @@ class PythonSourceIndex:
         facts = []
         for definition in self.definitions:
             if (
-                len(definition.name) > 128
+                (symbol is not None and definition.name != symbol)
+                or len(definition.name) > 128
                 or not reference.start_char
                 <= definition.start
                 < definition.end
@@ -175,7 +183,7 @@ class PythonSourceIndex:
                     f"{location} contains the Python {kind} definition {_inline(definition.name)}.",
                 )
             ]
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if not definitions_only and isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 positional = [*node.args.posonlyargs, *node.args.args]
                 defaults = [
                     *zip(

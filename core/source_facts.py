@@ -27,6 +27,8 @@ def source_fact_catalogues(
     workspace_id: uuid.UUID,
     knowledge_base_id: uuid.UUID,
     sources: Mapping[uuid.UUID, SourceExcerpt],
+    symbol: str | None = None,
+    definitions_only: bool = False,
 ) -> dict[uuid.UUID, tuple[SourceFact, ...]]:
     if len(sources) > 32:
         raise RetrievalCapacityError("source fact evidence-count budget exceeded")
@@ -65,7 +67,12 @@ def source_fact_catalogues(
         if index is None:
             continue
         try:
-            facts = index.facts_for(str(chunk.id), source.reference)
+            facts = index.facts_for(
+                str(chunk.id),
+                source.reference,
+                symbol=symbol,
+                definitions_only=definitions_only,
+            )
         except SourceFactsUnavailable as exc:
             raise RetrievalCapacityError("source fact catalogue-count budget exceeded") from exc
         except SourceFactIntegrityError as exc:
