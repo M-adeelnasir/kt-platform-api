@@ -303,10 +303,27 @@ inventing a universal target or summing unrelated metrics into a single winner s
 - [ ] Complete cross-file imports/references and code search, a real LLM/IDE agent demo,
   task-quality evaluation against direct calls, workflow teach-back, and deployment gates.
 
-Next implementation: cross-file Python import/reference discovery with explicit static-analysis
-limits and bounded, revision-consistent evidence. Independent
+- [x] Add one-source current-snapshot Python import/alias associations and candidate name
+  loads, with explicit module roots, checked source spans, skipped/uncovered diagnostics,
+  conservative shadowing warnings, and bounded request-local parsing/output.
+- [x] Expose `kt-python-references-v1` through the scoped API, GET-only CLI, and fourth
+  MCP tool in server version 1.1.0. All loads remain candidates and coverage stays incomplete.
+- [x] Validate both chunk policies, relative imports, Unicode spans, stale/tampered evidence,
+  changed snapshot views, scope isolation, module collisions, capacity failures, typed
+  response rejection, and API/CLI/MCP parity: 418 tests, Ruff, and mypy (148 files) pass.
+- [x] Record a pinned real Git/Nomic/API/MCP smoke connecting `retrieve_candidates` to
+  its import/use in `evals/harness.py`. See [Lesson 15](15-python-import-reference-discovery.md),
+  [ADR 0012](decisions/0012-python-import-reference-candidates.md), and the
+  [reference report](results/2026-12-20-python-references-smoke.json).
+- [ ] Complete persistent scope-aware indexing, re-export/instance/multi-hop analysis,
+  independent reference labels/recall, code search, an actual IDE/LLM agent evaluation,
+  service/auth/deadline/load gates, and the reference teach-back.
+
+Next implementation: bounded read-only code search with source/path filters and exact
+revision-linked evidence, reusing the measured retrieval components. Independent
 claim labels and full-answer evaluation stay open. AST promotion stays gated on a separately measured
 context/selection improvement; source provenance alone is not entailment. The
+[import/reference lesson](15-python-import-reference-discovery.md),
 [MCP/workflow lesson](14-mcp-and-resumable-investigations.md),
 [developer-tool lesson](13-read-only-developer-tools.md),
 [cache lesson](12-embedding-cache-and-traces.md),

@@ -85,7 +85,7 @@ async def exercise_mcp(app: FastAPI, binding: ToolBinding, symbol: str) -> dict[
             raise ValueError("bounded retry scenario did not finish in three calls")
         return {
             "sdk": f"mcp=={version('mcp')}",
-            "server_version": "1.0.0",
+            "server_version": "1.1.0",
             "tool_contract": "kt-code-tools-v1",
             "workflow_contract": "kt-investigation-v1",
             "tool_names": [t.name for t in listed.tools],

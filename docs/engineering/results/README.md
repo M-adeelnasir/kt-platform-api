@@ -407,3 +407,26 @@ retry/call/deadline limits, reject stale evidence, and check CLI checkpoint beha
 installs the optional agents extra on Windows and Linux. See
 [Lesson 14](../14-mcp-and-resumable-investigations.md) and
 [ADR 0011](../decisions/0011-mcp-and-bounded-investigations.md).
+
+## Cross-file import/reference smoke — 2026-12-20
+
+The [reference report](2026-12-20-python-references-smoke.json) captures `ai/retrieval.py`
+and `evals/harness.py` at `34b3a4c`, publishes ten AST chunks using real Nomic embeddings
+to isolated storage, and exercises the reference API plus official MCP SDK. It locates
+the `retrieve_candidates` import at `evals/harness.py:24` and candidate load at line 82.
+Both API/MCP results agree and both original spans match fetched current source. Two
+files are checked, with zero skipped files or uncovered candidate spans.
+
+Publication/retrieval take 5,179.90/70.38 ms and the full reference section takes 314.31 ms,
+including direct/MCP lookups and evidence reads. This is a functional smoke with one
+target on two files, not reference recall, task success, p50/p95, protocol overhead, or
+an autonomous agent/load evaluation. All name uses remain candidates and coverage remains
+incomplete. No production DB/vector writes or answer generation occur. The report records
+the measured implementation identity and correlated API/tool traces.
+
+418 tests pass with AI services unavailable; Ruff and mypy (148 files) pass. New tests
+include aliases, relative packages, Unicode, shadowing, unsupported forms, both policies,
+retirement, scope isolation, changed snapshot views, tampering, module collisions,
+resource limits, typed-response rejection, and real API/CLI/MCP parity. See
+[Lesson 15](../15-python-import-reference-discovery.md) and
+[ADR 0012](../decisions/0012-python-import-reference-candidates.md).

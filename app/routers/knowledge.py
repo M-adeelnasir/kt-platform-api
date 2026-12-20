@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from ai.nli import VerificationError
 from ai.rag import answer_question
+from ai.reference_types import ReferenceSearchResult, ReferenceTarget
 from ai.reranker import RerankingError
 from ai.retrieval import RetrievalCapacityError
 from ai.types import GroundedAnswer, SourceExcerpt, SymbolSearchResult
@@ -29,6 +30,7 @@ from app.schemas import (
     UnansweredQuestionOut,
 )
 from core.code_discovery import SYMBOL_PATTERN, find_symbol
+from core.code_references import find_references
 from core.provenance import ProvenanceError, verified_sources
 from data.repositories import (
     EmployeeRepository,
@@ -158,6 +160,35 @@ def lookup_symbol(
         raise HTTPException(
             status_code=503,
             detail="Symbol lookup unavailable; narrow the filters or check source integrity.",
+        ) from exc
+
+
+@router.get("/{kb_id}/references", response_model=ReferenceSearchResult)
+def lookup_references(
+    kb_id: uuid.UUID,
+    name: str = Query(min_length=1, max_length=128, pattern=f"^(?:{SYMBOL_PATTERN})$"),
+    path: str = Query(min_length=1, max_length=384),
+    source_id: uuid.UUID = Query(),
+    module_root: str = Query(default="", max_length=384),
+    ctx: RequestContext = Depends(get_request_context),
+    session: Session = Depends(db_session),
+) -> ReferenceSearchResult:
+    _require_kb(session, ctx, kb_id)
+    try:
+        return find_references(
+            session,
+            workspace_id=ctx.workspace_id,
+            knowledge_base_id=kb_id,
+            target=ReferenceTarget(
+                name=name, path=path, source_id=source_id, module_root=module_root
+            ),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (RetrievalCapacityError, ProvenanceError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Reference lookup unavailable; check scope, integrity, or resource limits.",
         ) from exc
 
 

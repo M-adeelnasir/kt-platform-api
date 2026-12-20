@@ -9,6 +9,7 @@ from typing import Protocol, TypeVar
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
+from ai.reference_types import ReferenceSearchResult, ReferenceTarget
 from ai.telemetry import async_traced
 from ai.types import SourceExcerpt, SymbolSearchResult
 
@@ -49,6 +50,14 @@ class CodeTools(Protocol):
     ) -> SymbolSearchResult: ...
 
     async def get_source(self, chunk_id: uuid.UUID) -> SourceExcerpt: ...
+
+
+class ReferenceTools(Protocol):
+    async def find_references(self, target: ReferenceTarget) -> ReferenceSearchResult: ...
+
+
+class DiscoveryTools(CodeTools, ReferenceTools, Protocol):
+    pass
 
 
 class ReadOnlyCodeTools:
@@ -146,5 +155,33 @@ class ReadOnlyCodeTools:
             SourceExcerpt,
         )
         if result.chunk_id != str(chunk_id):
+            raise ToolFailure("invalid_response")
+        return result
+
+    @async_traced("tool_find_references")
+    async def find_references(self, target: ReferenceTarget) -> ReferenceSearchResult:
+        result = await self._read(
+            f"/knowledge-bases/{self.binding.knowledge_base_id}/references",
+            ReferenceSearchResult,
+            {
+                "name": target.name,
+                "path": target.path,
+                "source_id": str(target.source_id),
+                "module_root": target.module_root,
+            },
+        )
+        if result.target != target or (
+            result.definition is not None
+            and (
+                result.definition.symbol != target.name
+                or result.definition.source.path != target.path
+                or result.definition.operation != "python_definition"
+                or any(
+                    m.source.commit != result.definition.source.commit
+                    or m.source.repository_key != result.definition.source.repository_key
+                    for m in result.matches
+                )
+            )
+        ):
             raise ToolFailure("invalid_response")
         return result

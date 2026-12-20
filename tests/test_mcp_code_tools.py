@@ -42,6 +42,7 @@ async def test_official_protocol_discovery_structured_result_and_bound_scope() -
                 "kt_find_symbol_v1",
                 "kt_get_source_v1",
                 "kt_investigate_symbol_v1",
+                "kt_find_references_v1",
             }
             assert all(t.annotations and t.annotations.read_only_hint for t in listed.tools)
             result = await client.call_tool("kt_find_symbol_v1", {"name": "target"})
@@ -100,7 +101,7 @@ async def test_real_stdio_protocol_discovery_in_a_subprocess() -> None:
     )
     async with asyncio.timeout(15), mcp.Client(params) as client:
         listed = await client.list_tools()
-        assert len(listed.tools) == 3
+        assert len(listed.tools) == 4
         assert all(t.output_schema is not None for t in listed.tools)
 
 
@@ -127,3 +128,28 @@ async def test_mcp_cancellation_reaches_pending_backend_request() -> None:
             with pytest.raises(asyncio.CancelledError):
                 await task
             await asyncio.wait_for(stopped.wait(), timeout=2)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["scope", "status"])
+async def test_reference_client_rejects_wrong_scope_or_invalid_status(failure: str) -> None:
+    from ai.reference_types import ReferenceTarget
+
+    target = ReferenceTarget(name="work", path="pkg/target.py", source_id=uuid.UUID(int=1))
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET" and request.url.path.endswith("/references")
+        assert request.url.params["source_id"] == str(target.source_id)
+        other = target.model_copy(update={"source_id": uuid.UUID(int=2)})
+        return httpx.Response(
+            200,
+            json={
+                "target": (other if failure == "scope" else target).model_dump(mode="json"),
+                "status": "target_not_found" if failure == "scope" else "ok",
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+        tools = ReadOnlyCodeTools(ToolBinding(knowledge_base_id=uuid.UUID(int=7)), client=http)
+        with pytest.raises(ToolFailure, match="invalid_response"):
+            await tools.find_references(target)

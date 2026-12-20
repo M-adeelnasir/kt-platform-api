@@ -31,3 +31,12 @@ and attempt counts. Keep source-bearing checkpoints in the ignored `.investigati
 directory or another suitable private local location. Do not commit them or publish source
 without the task's authorization. No message sending, source execution, or mutation is part
 of this procedure.
+
+For a bounded cross-file follow-up, call `kt_find_references_v1` with a `target` containing
+the exact name/path, the repository source UUID, and an explicit `module_root` when needed.
+Require `kt-python-references-v1`, inspect skipped/uncovered counters, and fetch backing
+chunks for useful candidates. Describe `import_syntax` as an observed import and
+`candidate_only` as a name-use candidate. A warning can flag possible shadowing; its
+absence cannot establish a runtime binding. Do not follow re-exports, infer instance
+dispatch, or expand the source scope automatically. See
+[Lesson 15](../15-python-import-reference-discovery.md).

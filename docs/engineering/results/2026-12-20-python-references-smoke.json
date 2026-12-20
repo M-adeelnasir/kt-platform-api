@@ -1,0 +1,471 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-20T21:51:25.173227+00:00",
+  "snapshot_commit": "34b3a4c1962d818667db661ca01028a29f0fabd1",
+  "snapshot_tree": "6cce498480b8196b6f2b0ff2eb22f727d41ca5d4",
+  "manifest_sha256": "52f5606851a11982e997c20557a54b7725d4068c5d979badb72a40c84b03b090",
+  "chunking_policy": "git-python-ast450-v1",
+  "include": [
+    "ai/retrieval.py",
+    "evals/harness.py"
+  ],
+  "publication": {
+    "source_id": "df27b772-c2d8-54e4-a5d8-b7b14a6952fc",
+    "snapshot_id": "2d8bea00-ded5-5baa-a667-b47e2f1c9f54",
+    "commit": "34b3a4c1962d818667db661ca01028a29f0fabd1",
+    "files": 2,
+    "chunks": 10,
+    "cleanup_pending": false
+  },
+  "question": "retrieve_candidates",
+  "embed_model": "nomic-embed-text:latest",
+  "embed_digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+  "embed_dim": 768,
+  "document_prefix": "search_document: ",
+  "query_prefix": "search_query: ",
+  "embedding_truncate": false,
+  "publication_ms": 5179.900899995118,
+  "retrieval_ms": 70.38319995626807,
+  "source_lookup_ms": 8.379700127989054,
+  "evidence": [
+    {
+      "chunk_id": "5e0d8f9d-3146-5dce-8083-0254da9c8a54",
+      "document_id": "e6866d90-98ce-5ecf-9ca6-ea801f6936f9",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "34b3a4c1962d818667db661ca01028a29f0fabd1",
+        "blob": "639a63a05856b602861d26f9db6b0b97d7672450",
+        "path": "ai/retrieval.py",
+        "content_sha256": "3762acf5bf3873921606948c40aca3adf007fa340162fa6556d65ae2360ef37d",
+        "start_char": 1844,
+        "end_char": 3991,
+        "start_line": 50,
+        "end_line": 98,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "retrieve_candidates"
+      },
+      "text": "@traced(\"candidate_retrieval\")\ndef retrieve_candidates(\n    query: str,\n    *,\n    embedder: Embedder | None,\n    store: VectorStore | None,\n    namespace: str,\n    top_k: int,\n    metadata_filter: dict[str, object] | None = None,\n    mode: RetrievalMode = \"dense\",\n    lexical_index: BM25Index | None = None,\n    candidate_k: int = 40,\n    rank_constant: int = 60,\n) -> list[VectorMatch]:\n    if not namespace:\n        raise ValueError(\"namespace is required for retrieval\")\n    if type(top_k) is not int or top_k < 1:\n        raise ValueError(\"top_k must be a positive integer\")\n    if mode not in (\"dense\", \"lexical\", \"hybrid\"):\n        raise ValueError(\"unknown retrieval mode\")\n    if mode != \"dense\" and (lexical_index is None or lexical_index.namespace != namespace):\n        raise ValueError(\"a matching scoped lexical index is required\")\n    if mode == \"hybrid\" and (type(candidate_k) is not int or candidate_k < top_k):\n        raise ValueError(\"candidate_k must be an integer >= top_k\")\n    if type(rank_constant) is not int or rank_constant < 1:\n        raise ValueError(\"rank_constant must be a positive integer\")\n    limit = candidate_k if mode == \"hybrid\" else top_k\n    dense: list[VectorMatch] = []\n    if mode != \"lexical\":\n        if embedder is None or store is None:\n            raise ValueError(\"dense retrieval requires an embedder and vector store\")\n        with stage(\"query_embedding\"):\n            vector = embedder.embed_query(query)\n        with stage(\"dense_search\"):\n            dense = store.query(namespace, vector, top_k=limit, metadata_filter=metadata_filter)\n    with stage(\"lexical_search\"):\n        lexical = (\n            lexical_index.query(namespace, query, top_k=limit, metadata_filter=metadata_filter)\n            if mode != \"dense\" and lexical_index is not None\n            else []\n        )\n    count(\"dense_candidates\", len(dense))\n    count(\"lexical_candidates\", len(lexical))\n    if mode == \"dense\":\n        return dense\n    if mode == \"lexical\":\n        return lexical\n    with stage(\"rank_fusion\"):\n        return reciprocal_rank_fusion([dense, lexical], top_k=top_k, rank_constant=rank_constant)\n",
+      "is_current": true
+    },
+    {
+      "chunk_id": "609213b4-a6e3-551c-9379-d16dc3d87942",
+      "document_id": "a1297b4f-7fdc-5796-8368-29ed14f17b38",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "34b3a4c1962d818667db661ca01028a29f0fabd1",
+        "blob": "36d06fed84f0a4da95d4e4d4e773ed273c579455",
+        "path": "evals/harness.py",
+        "content_sha256": "96744b4db8ba78484f67628a09c7afa7b1c209e8a9b1d3d567485c7402cdd746",
+        "start_char": 2378,
+        "end_char": 3878,
+        "start_line": 71,
+        "end_line": 109,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "run_eval"
+      },
+      "text": "def run_eval(\n    chunker: Chunker = default_chunker,\n    top_k: int = 8,\n    corpus: list[FixtureDoc] | None = None,\n    golden: list[GoldenQ] | None = None,\n) -> list[QResult]:\n    embedder = get_embedder()\n    store, id_map = build_fixture_index(chunker, CORPUS if corpus is None else corpus, embedder)\n\n    results: list[QResult] = []\n    for g in GOLDEN if golden is None else golden:\n        matches = retrieve_candidates(\n            g.question, embedder=embedder, store=store, namespace=NS, top_k=top_k\n        )\n        ctx = [id_map[m.id] for m in matches if m.id in id_map]\n        ans = generate_grounded_answer(g.question, ctx)\n\n        retrieved_docs = {c.document_id for c in ctx}\n        retrieval_hit = (\n            (g.expect_doc in retrieved_docs) if (g.answerable and g.expect_doc) else None\n        )\n        answer_lower = ans.answer.lower()\n        facts_found = sum(1 for s in g.expect_substrings if s.lower() in answer_lower)\n        abstention_correct = ans.abstained == (not g.answerable)\n\n        results.append(\n            QResult(\n                question=g.question,\n                answerable=g.answerable,\n                abstained=ans.abstained,\n                abstention_correct=abstention_correct,\n                retrieval_hit=retrieval_hit,\n                facts_found=facts_found,\n                facts_total=len(g.expect_substrings),\n                citations=len(ans.citations),\n                answer=ans.answer,\n            )\n        )\n    return results\n",
+      "is_current": true
+    },
+    {
+      "chunk_id": "b60c0718-64a7-56e7-a8a8-3c01017d375c",
+      "document_id": "a1297b4f-7fdc-5796-8368-29ed14f17b38",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "34b3a4c1962d818667db661ca01028a29f0fabd1",
+        "blob": "36d06fed84f0a4da95d4e4d4e773ed273c579455",
+        "path": "evals/harness.py",
+        "content_sha256": "96744b4db8ba78484f67628a09c7afa7b1c209e8a9b1d3d567485c7402cdd746",
+        "start_char": 0,
+        "end_char": 1208,
+        "start_line": 1,
+        "end_line": 32,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": null
+      },
+      "text": "\"\"\"Eval engine (plan \u00a77).\n\nHermetic: it chunks the fixture corpus, embeds it into an in-memory vector store, retrieves per\nquestion, and runs the real grounded-answer path \u2014 no Postgres, no Pinecone. Uses the real local\nOllama embedder + LLM, so it measures the actual stack. Swap the `chunker` to A/B chunking\nstrategies against the same golden set.\n\nMetrics (deterministic, no LLM judge):\n- abstention accuracy: answerable -> answered, unanswerable -> abstained\n- document hit rate: did the expected source document get retrieved\n- fact coverage: fraction of expected key facts present in the answer (groundedness proxy)\n- citation rate: answerable answers that cite at least one source\n\"\"\"\n\nfrom __future__ import annotations\n\nfrom collections.abc import Callable\nfrom dataclasses import dataclass\n\nfrom ai.chunking import chunk_text\nfrom ai.embedder import Embedder\nfrom ai.providers import get_embedder\nfrom ai.rag import ContextChunk, generate_grounded_answer\nfrom ai.retrieval import retrieve_candidates\nfrom evals.corpus import CORPUS, FixtureDoc\nfrom evals.golden import GOLDEN, GoldenQ\nfrom vector.client import InMemoryVectorStore, VectorRecord\n\nChunker = Callable[[str], list[str]]\nNS = \"eval\"\n\n\n",
+      "is_current": true
+    }
+  ],
+  "storage": "isolated SQLite with JSON-compatible DDL + exact cosine vectors",
+  "live_retrieval_adapter_exercised": true,
+  "answer_generation_run": false,
+  "source_facts": [],
+  "source_fact_challenges": [],
+  "generation": null,
+  "symbol_tools": {
+    "symbol": "retrieve_candidates",
+    "api_result": {
+      "name": "retrieve_candidates",
+      "mode": "current_direct_python_syntax",
+      "complete": false,
+      "candidate_chunks_checked": 3,
+      "matches": [
+        {
+          "id": "sf_de18bd5418c653088e406626e07cd81db80532e25966d9a860749347579f5fbe",
+          "chunk_id": "5e0d8f9d-3146-5dce-8083-0254da9c8a54",
+          "operation": "python_definition",
+          "symbol": "retrieve_candidates",
+          "parameter": null,
+          "text": "Source ` ai/retrieval.py ` at commit ` 34b3a4c1962d818667db661ca01028a29f0fabd1 ` (lines 50-98) contains the Python function definition ` retrieve_candidates `.",
+          "source": {
+            "repository_key": "kt-platform-api",
+            "commit": "34b3a4c1962d818667db661ca01028a29f0fabd1",
+            "blob": "639a63a05856b602861d26f9db6b0b97d7672450",
+            "path": "ai/retrieval.py",
+            "content_sha256": "3762acf5bf3873921606948c40aca3adf007fa340162fa6556d65ae2360ef37d",
+            "start_char": 1844,
+            "end_char": 3990,
+            "start_line": 50,
+            "end_line": 98,
+            "chunking_policy": "git-python-ast450-v1",
+            "symbol": "retrieve_candidates"
+          }
+        }
+      ]
+    },
+    "cli_find_symbol": {
+      "name": "retrieve_candidates",
+      "mode": "current_direct_python_syntax",
+      "complete": false,
+      "candidate_chunks_checked": 3,
+      "matches": [
+        {
+          "id": "sf_de18bd5418c653088e406626e07cd81db80532e25966d9a860749347579f5fbe",
+          "chunk_id": "5e0d8f9d-3146-5dce-8083-0254da9c8a54",
+          "operation": "python_definition",
+          "symbol": "retrieve_candidates",
+          "parameter": null,
+          "text": "Source ` ai/retrieval.py ` at commit ` 34b3a4c1962d818667db661ca01028a29f0fabd1 ` (lines 50-98) contains the Python function definition ` retrieve_candidates `.",
+          "source": {
+            "repository_key": "kt-platform-api",
+            "commit": "34b3a4c1962d818667db661ca01028a29f0fabd1",
+            "blob": "639a63a05856b602861d26f9db6b0b97d7672450",
+            "path": "ai/retrieval.py",
+            "content_sha256": "3762acf5bf3873921606948c40aca3adf007fa340162fa6556d65ae2360ef37d",
+            "start_char": 1844,
+            "end_char": 3990,
+            "start_line": 50,
+            "end_line": 98,
+            "chunking_policy": "git-python-ast450-v1",
+            "symbol": "retrieve_candidates"
+          }
+        }
+      ]
+    },
+    "cli_get_source": {
+      "chunk_id": "5e0d8f9d-3146-5dce-8083-0254da9c8a54",
+      "document_id": "e6866d90-98ce-5ecf-9ca6-ea801f6936f9",
+      "reference": {
+        "repository_key": "kt-platform-api",
+        "commit": "34b3a4c1962d818667db661ca01028a29f0fabd1",
+        "blob": "639a63a05856b602861d26f9db6b0b97d7672450",
+        "path": "ai/retrieval.py",
+        "content_sha256": "3762acf5bf3873921606948c40aca3adf007fa340162fa6556d65ae2360ef37d",
+        "start_char": 1844,
+        "end_char": 3991,
+        "start_line": 50,
+        "end_line": 98,
+        "chunking_policy": "git-python-ast450-v1",
+        "symbol": "retrieve_candidates"
+      },
+      "text": "@traced(\"candidate_retrieval\")\ndef retrieve_candidates(\n    query: str,\n    *,\n    embedder: Embedder | None,\n    store: VectorStore | None,\n    namespace: str,\n    top_k: int,\n    metadata_filter: dict[str, object] | None = None,\n    mode: RetrievalMode = \"dense\",\n    lexical_index: BM25Index | None = None,\n    candidate_k: int = 40,\n    rank_constant: int = 60,\n) -> list[VectorMatch]:\n    if not namespace:\n        raise ValueError(\"namespace is required for retrieval\")\n    if type(top_k) is not int or top_k < 1:\n        raise ValueError(\"top_k must be a positive integer\")\n    if mode not in (\"dense\", \"lexical\", \"hybrid\"):\n        raise ValueError(\"unknown retrieval mode\")\n    if mode != \"dense\" and (lexical_index is None or lexical_index.namespace != namespace):\n        raise ValueError(\"a matching scoped lexical index is required\")\n    if mode == \"hybrid\" and (type(candidate_k) is not int or candidate_k < top_k):\n        raise ValueError(\"candidate_k must be an integer >= top_k\")\n    if type(rank_constant) is not int or rank_constant < 1:\n        raise ValueError(\"rank_constant must be a positive integer\")\n    limit = candidate_k if mode == \"hybrid\" else top_k\n    dense: list[VectorMatch] = []\n    if mode != \"lexical\":\n        if embedder is None or store is None:\n            raise ValueError(\"dense retrieval requires an embedder and vector store\")\n        with stage(\"query_embedding\"):\n            vector = embedder.embed_query(query)\n        with stage(\"dense_search\"):\n            dense = store.query(namespace, vector, top_k=limit, metadata_filter=metadata_filter)\n    with stage(\"lexical_search\"):\n        lexical = (\n            lexical_index.query(namespace, query, top_k=limit, metadata_filter=metadata_filter)\n            if mode != \"dense\" and lexical_index is not None\n            else []\n        )\n    count(\"dense_candidates\", len(dense))\n    count(\"lexical_candidates\", len(lexical))\n    if mode == \"dense\":\n        return dense\n    if mode == \"lexical\":\n        return lexical\n    with stage(\"rank_fusion\"):\n        return reciprocal_rank_fusion([dense, lexical], top_k=top_k, rank_constant=rank_constant)\n",
+      "is_current": true
+    },
+    "elapsed_ms": 240.99280033260584,
+    "acceptance_check_passed": true,
+    "transport": "FastAPI and CLI through in-process TestClient; no network server"
+  },
+  "mcp_tools": null,
+  "reference_tools": {
+    "acceptance_check_passed": true,
+    "sdk": "mcp==2.4.0",
+    "server_version": "1.1.0",
+    "result": {
+      "contract_version": "kt-python-references-v1",
+      "target": {
+        "name": "retrieve_candidates",
+        "path": "ai/retrieval.py",
+        "source_id": "df27b772-c2d8-54e4-a5d8-b7b14a6952fc",
+        "module_root": ""
+      },
+      "definition": {
+        "id": "sf_de18bd5418c653088e406626e07cd81db80532e25966d9a860749347579f5fbe",
+        "chunk_id": "5e0d8f9d-3146-5dce-8083-0254da9c8a54",
+        "operation": "python_definition",
+        "symbol": "retrieve_candidates",
+        "parameter": null,
+        "text": "Source ` ai/retrieval.py ` at commit ` 34b3a4c1962d818667db661ca01028a29f0fabd1 ` (lines 50-98) contains the Python function definition ` retrieve_candidates `.",
+        "source": {
+          "repository_key": "kt-platform-api",
+          "commit": "34b3a4c1962d818667db661ca01028a29f0fabd1",
+          "blob": "639a63a05856b602861d26f9db6b0b97d7672450",
+          "path": "ai/retrieval.py",
+          "content_sha256": "3762acf5bf3873921606948c40aca3adf007fa340162fa6556d65ae2360ef37d",
+          "start_char": 1844,
+          "end_char": 3990,
+          "start_line": 50,
+          "end_line": 98,
+          "chunking_policy": "git-python-ast450-v1",
+          "symbol": "retrieve_candidates"
+        }
+      },
+      "status": "ok",
+      "complete": false,
+      "files_checked": 2,
+      "skipped_files": [],
+      "uncovered_spans": 0,
+      "matches": [
+        {
+          "kind": "import",
+          "association": "import_syntax",
+          "reason": "direct_import",
+          "spelling": "from ai.retrieval import retrieve_candidates",
+          "chunk_id": "b60c0718-64a7-56e7-a8a8-3c01017d375c",
+          "source": {
+            "repository_key": "kt-platform-api",
+            "commit": "34b3a4c1962d818667db661ca01028a29f0fabd1",
+            "blob": "36d06fed84f0a4da95d4e4d4e773ed273c579455",
+            "path": "evals/harness.py",
+            "content_sha256": "96744b4db8ba78484f67628a09c7afa7b1c209e8a9b1d3d567485c7402cdd746",
+            "start_char": 966,
+            "end_char": 1010,
+            "start_line": 24,
+            "end_line": 24,
+            "chunking_policy": "git-python-ast450-v1",
+            "symbol": null
+          }
+        },
+        {
+          "kind": "load",
+          "association": "candidate_only",
+          "reason": "import_associated_load",
+          "spelling": "retrieve_candidates",
+          "chunk_id": "609213b4-a6e3-551c-9379-d16dc3d87942",
+          "source": {
+            "repository_key": "kt-platform-api",
+            "commit": "34b3a4c1962d818667db661ca01028a29f0fabd1",
+            "blob": "36d06fed84f0a4da95d4e4d4e773ed273c579455",
+            "path": "evals/harness.py",
+            "content_sha256": "96744b4db8ba78484f67628a09c7afa7b1c209e8a9b1d3d567485c7402cdd746",
+            "start_char": 2786,
+            "end_char": 2805,
+            "start_line": 82,
+            "end_line": 82,
+            "chunking_policy": "git-python-ast450-v1",
+            "symbol": null
+          }
+        }
+      ]
+    },
+    "expected_reference_path": "evals/harness.py",
+    "kind_counts": {
+      "import": 1,
+      "load": 1
+    },
+    "api_mcp_results_equal": true,
+    "all_spans_match_current_source": true,
+    "elapsed_ms": 314.3071001395583,
+    "traces": [
+      {
+        "operation": "source_provenance",
+        "trace_id": "def0721c7050497493c8cce0441b49d4",
+        "parent_trace_id": "83795a5414f64a0598ef474a64b4ccc2",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 7.616499904543161,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "source_fact_catalogues",
+        "trace_id": "1fdd0a4bc773439688666b71e8306f6e",
+        "parent_trace_id": "83795a5414f64a0598ef474a64b4ccc2",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 3.084400203078985,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "find_symbol",
+        "trace_id": "83795a5414f64a0598ef474a64b4ccc2",
+        "parent_trace_id": "19914272826541c4bb8014cd01375015",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 17.555899918079376,
+        "stages_ms": {},
+        "counts": {
+          "candidate_chunks": 1,
+          "matches": 1
+        }
+      },
+      {
+        "operation": "source_provenance",
+        "trace_id": "e12c08ef672042c5af3ed8485a1c2420",
+        "parent_trace_id": "19914272826541c4bb8014cd01375015",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 7.070700172334909,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "find_references",
+        "trace_id": "19914272826541c4bb8014cd01375015",
+        "parent_trace_id": "25b5000ae6f24467a1abf1b0ea442b37",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 36.302400287240744,
+        "stages_ms": {},
+        "counts": {
+          "files_checked": 2,
+          "references": 2
+        }
+      },
+      {
+        "operation": "tool_find_references",
+        "trace_id": "25b5000ae6f24467a1abf1b0ea442b37",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 42.91790025308728,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "source_provenance",
+        "trace_id": "0fba11d316654ba4861dfdaf1b29ef53",
+        "parent_trace_id": "cf12a409ade44792adb2f0b7f48eb444",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 5.478899925947189,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "source_fact_catalogues",
+        "trace_id": "5c6675fc39af4c1bb91539a62bc6c838",
+        "parent_trace_id": "cf12a409ade44792adb2f0b7f48eb444",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 4.388100001960993,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "find_symbol",
+        "trace_id": "cf12a409ade44792adb2f0b7f48eb444",
+        "parent_trace_id": "36a54dc8af0c417b912751d40bde347d",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 13.019100297242403,
+        "stages_ms": {},
+        "counts": {
+          "candidate_chunks": 1,
+          "matches": 1
+        }
+      },
+      {
+        "operation": "source_provenance",
+        "trace_id": "42563ecba9c64357bd8d260ec05d4298",
+        "parent_trace_id": "36a54dc8af0c417b912751d40bde347d",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 11.797899845987558,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "find_references",
+        "trace_id": "36a54dc8af0c417b912751d40bde347d",
+        "parent_trace_id": "4c30bbd4514f48cca4c1fd9172be9dc4",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 36.736300215125084,
+        "stages_ms": {},
+        "counts": {
+          "files_checked": 2,
+          "references": 2
+        }
+      },
+      {
+        "operation": "tool_find_references",
+        "trace_id": "4c30bbd4514f48cca4c1fd9172be9dc4",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 41.45059967413545,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "source_provenance",
+        "trace_id": "8e837489f1e74c40be2519ecf85f6301",
+        "parent_trace_id": "bf25a3b3f4364cc284489152271766b4",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 6.983499974012375,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "tool_get_source",
+        "trace_id": "bf25a3b3f4364cc284489152271766b4",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 14.11799993366003,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "source_provenance",
+        "trace_id": "f34b200e8e4749f894d1653a975c019f",
+        "parent_trace_id": "731d85c876294fd383015fd0cdc7b91d",
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 7.694799918681383,
+        "stages_ms": {},
+        "counts": {}
+      },
+      {
+        "operation": "tool_get_source",
+        "trace_id": "731d85c876294fd383015fd0cdc7b91d",
+        "parent_trace_id": null,
+        "status": "ok",
+        "error_type": null,
+        "failed_stage": null,
+        "total_ms": 14.084700029343367,
+        "stages_ms": {},
+        "counts": {}
+      }
+    ],
+    "transport": "official SDK in-memory MCP; actual FastAPI through ASGI transport",
+    "limitations": [
+      "one-hop import/name syntax only; no runtime binding resolution",
+      "functional smoke, not independent recall labels or agent/load evaluation",
+      "isolated storage; no production DB/vector writes or answer generation"
+    ]
+  },
+  "production_database_or_vectors_written": false,
+  "quality_or_load_benchmark": false,
+  "implementation_sha256": "30c1d18e2885204972b00d8b03e511e8fd047fefb31e518d106ac796ff03b203",
+  "implementation_starting_revision": "34b3a4c1962d818667db661ca01028a29f0fabd1",
+  "python": "3.12.10",
+  "platform": "Windows-11-10.0.26300-SP0"
+}

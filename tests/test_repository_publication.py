@@ -21,7 +21,7 @@ from sqlalchemy.pool import StaticPool
 from ai.code_chunking import AST_POLICY, WORD_POLICY, ChunkPolicy
 from ai.embedding_cache import EmbeddingCache, EmbeddingIdentity
 from ai.rag import retrieve
-from ai.types import LLMResult, SourceFact
+from ai.types import LLMResult, SourceExcerpt, SourceFact
 from app.deps import RequestContext, db_session, get_request_context
 from app.main import create_app
 from config.settings import Settings
@@ -84,7 +84,11 @@ def environment() -> Iterator[Environment]:
 
 
 def manifest(
-    revision: str, files: dict[str, str] | None = None, *, policy: ChunkPolicy = WORD_POLICY
+    revision: str,
+    files: dict[str, str] | None = None,
+    *,
+    policy: ChunkPolicy = WORD_POLICY,
+    include: tuple[str, ...] = ("src",),
 ) -> SnapshotManifest:
     files = files if files is not None else {"src/a.py": f"scope_{revision} = True\n# café\n"}
     return SnapshotManifest(
@@ -92,7 +96,7 @@ def manifest(
         repository_key="test",
         commit=revision * 40,
         tree="d" * 40,
-        include=("src",),
+        include=include,
         files=tuple(
             SnapshotFile(path=path, text=text, blob=blob_hash(text), sha256=text_hash(text))
             for path, text in sorted(files.items())
@@ -995,3 +999,260 @@ async def test_official_mcp_workflow_uses_real_scoped_api_and_current_source(
             state = InvestigationState.model_validate_json(json.dumps(result.structured_content))
             assert state.status == "complete" and state.calls_used == 2
             assert state.evidence is not None and state.evidence.reference.commit == "1" * 40
+
+
+@pytest.mark.parametrize("policy", [WORD_POLICY, AST_POLICY])
+def test_references_cross_files_keep_exact_revision_spans_and_scope(
+    environment: Environment,
+    policy: ChunkPolicy,
+) -> None:
+    env, store = environment, FaultStore()
+    files = {
+        "src/pkg/target.py": "def work(n=5):\n    return n\n",
+        "src/pkg/use.py": "from .target import work as run\nlabel='café'; run()\n",
+        "src/pkg/broken.py": "def broken(:\n",
+        "outside.py": "from pkg.target import work\nwork()\n",
+    }
+    if policy == AST_POLICY:
+        # AST publication already rejects invalid syntax before any discovery request.
+        files.pop("src/pkg/broken.py")
+    publish(env, manifest("1", files, policy=policy, include=("src", "outside.py")), store)
+    api = client(env)
+    route = f"/knowledge-bases/{env.kb.id}/references"
+    params = {
+        "name": "work",
+        "path": "src/pkg/target.py",
+        "source_id": str(env.source.id),
+        "module_root": "src",
+    }
+    response = api.get(route, params=params)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["status"] == "ok" and result["complete"] is False
+    assert result["files_checked"] == 2
+    assert set(result["skipped_files"]) == (
+        {"outside.py"} if policy == AST_POLICY else {"outside.py", "src/pkg/broken.py"}
+    )
+    assert [m["kind"] for m in result["matches"]] == ["import", "load"]
+    assert result["matches"][1]["association"] == "candidate_only"
+    for match in result["matches"]:
+        ref = match["source"]
+        assert ref["commit"] == "1" * 40
+        assert files[ref["path"]][ref["start_char"] : ref["end_char"]] == match["spelling"]
+        original = api.get(f"/knowledge-bases/{env.kb.id}/sources/chunks/{match['chunk_id']}")
+        assert original.status_code == 200 and original.json()["is_current"] is True
+    assert (
+        api.get(route, params={**params, "source_id": str(uuid.uuid4())}).json()["status"]
+        == "target_not_found"
+    )
+    assert (
+        api.get(f"/knowledge-bases/{env.other_kb.id}/references", params=params).json()["matches"]
+        == []
+    )
+    assert api.get(f"/knowledge-bases/{uuid.uuid4()}/references", params=params).status_code == 404
+    publish(
+        env, manifest("2", {"src/pkg/target.py": "def replacement(): pass\n"}, policy=policy), store
+    )
+    assert api.get(route, params=params).json()["status"] == "target_not_found"
+
+
+@pytest.mark.parametrize("failure", ["documents", "matches", "integrity", "modules"])
+def test_references_fail_explicitly_for_capacity_integrity_and_ambiguous_modules(
+    environment: Environment,
+    failure: str,
+) -> None:
+    env, store = environment, FaultStore()
+    files = {
+        "pkg/target.py": "def work(): pass\n",
+        "pkg/use.py": "from .target import work\nwork()\n",
+    }
+    if failure == "documents":
+        files.update({f"pkg/extra{i}.py": "x=1\n" for i in range(32)})
+    elif failure == "matches":
+        files["pkg/use.py"] += "work()\n" * 65
+    elif failure == "modules":
+        files["pkg/target/__init__.py"] = "x=1\n"
+    pub = publish(env, manifest("1", files, include=("pkg",)), store)
+    if failure == "integrity":
+        document = next(
+            d
+            for d in SnapshotRepository(env.session, env.workspace.id).documents(pub.snapshot_id)
+            if d.repository_path == "pkg/use.py"
+        )
+        document.text = (document.text or "") + "# tampered\n"
+        env.session.commit()
+    response = client(env).get(
+        f"/knowledge-bases/{env.kb.id}/references",
+        params={
+            "name": "work",
+            "path": "pkg/target.py",
+            "source_id": str(env.source.id),
+        },
+    )
+    assert response.status_code == 503
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"path": "../target.py"},
+        {"module_root": "../src"},
+        {"module_root": "elsewhere"},
+        {"name": "work()"},
+    ],
+)
+def test_references_reject_nonliteral_or_wrong_root_targets(
+    environment: Environment,
+    extra: dict[str, str],
+) -> None:
+    env = environment
+    params = {"name": "work", "path": "pkg/target.py", "source_id": str(env.source.id), **extra}
+    assert (
+        client(env).get(f"/knowledge-bases/{env.kb.id}/references", params=params).status_code
+        == 422
+    )
+
+
+@pytest.mark.asyncio
+async def test_references_mcp_and_cli_share_actual_api_evidence(
+    environment: Environment,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import json
+
+    import httpx
+
+    from ai.reference_types import ReferenceSearchResult, ReferenceTarget
+    from core.code_tools import ReadOnlyCodeTools, ToolBinding
+    from scripts.code_discovery import main as cli
+    from scripts.mcp_code_tools import build_server
+
+    mcp = pytest.importorskip("mcp")
+    env, store = environment, FaultStore()
+    publish(
+        env,
+        manifest(
+            "1",
+            {
+                "pkg/target.py": "def work(): pass\n",
+                "pkg/use.py": "from .target import work\nwork()\n",
+            },
+            include=("pkg",),
+        ),
+        store,
+    )
+    app = create_app()
+    app.dependency_overrides[db_session] = lambda: env.session
+    app.dependency_overrides[get_request_context] = lambda: RequestContext(
+        env.workspace, env.member
+    )
+    target = ReferenceTarget(name="work", path="pkg/target.py", source_id=env.source.id)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app)) as http:
+        tools = ReadOnlyCodeTools(
+            ToolBinding(base_url="http://testserver", knowledge_base_id=env.kb.id), client=http
+        )
+        async with mcp.Client(build_server(tools)) as agent:
+            result = await agent.call_tool(
+                "kt_find_references_v1", {"target": target.model_dump(mode="json")}
+            )
+            assert not result.is_error
+            parsed = ReferenceSearchResult.model_validate_json(
+                json.dumps(result.structured_content)
+            )
+            assert parsed.status == "ok" and len(parsed.matches) == 2
+    with client(env) as api:
+        monkeypatch.setattr("scripts.code_discovery.httpx.Client", lambda **kw: api)
+        assert (
+            cli(
+                [
+                    "--base-url",
+                    "http://testserver",
+                    "--kb-id",
+                    str(env.kb.id),
+                    "find-references",
+                    "work",
+                    "--path",
+                    target.path,
+                    "--source-id",
+                    str(env.source.id),
+                ]
+            )
+            == 0
+        )
+    printed = ReferenceSearchResult.model_validate_json(capsys.readouterr().out)
+    assert printed == parsed
+
+
+@pytest.mark.parametrize("failure", ["missing", "revision"])
+def test_reference_validation_refuses_a_changed_snapshot_view(
+    environment: Environment,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: str,
+) -> None:
+    from core import code_references
+
+    env, store = environment, FaultStore()
+    publish(
+        env,
+        manifest(
+            "1",
+            {
+                "src/target.py": "def work(): pass\n",
+                "src/use.py": "from src.target import work\nwork()\n",
+            },
+        ),
+        store,
+    )
+    original = verified_sources
+
+    def changed(
+        session: Session,
+        *,
+        workspace_id: uuid.UUID,
+        knowledge_base_id: uuid.UUID,
+        chunk_ids: list[uuid.UUID],
+    ) -> dict[uuid.UUID, SourceExcerpt]:
+        # A controlled second-read change, analogous to a concurrent publication cutover.
+        result = original(
+            session,
+            workspace_id=workspace_id,
+            knowledge_base_id=knowledge_base_id,
+            chunk_ids=chunk_ids,
+        )
+        if failure == "missing":
+            result.pop(next(iter(result)))
+        else:
+            first = next(iter(result.values()))
+            first.reference = first.reference.model_copy(update={"commit": "b" * 40})
+        return result
+
+    monkeypatch.setattr(code_references, "verified_sources", changed)
+    response = client(env).get(
+        f"/knowledge-bases/{env.kb.id}/references",
+        params={
+            "name": "work",
+            "path": "src/target.py",
+            "source_id": str(env.source.id),
+        },
+    )
+    assert response.status_code == 503
+
+
+def test_reference_repository_cannot_read_foreign_workspace(environment: Environment) -> None:
+    from ai.reference_types import ReferenceTarget
+    from core.code_references import find_references
+
+    env, store = environment, FaultStore()
+    publish(env, manifest("1", {"src/a.py": "def work(): pass\n"}), store)
+    foreign = uuid.uuid4()
+    assert (
+        ChunkRepository(env.session, foreign).reference_candidates(env.kb.id, env.source.id) == []
+    )
+    result = find_references(
+        env.session,
+        workspace_id=foreign,
+        knowledge_base_id=env.kb.id,
+        target=ReferenceTarget(name="work", path="src/a.py", source_id=env.source.id),
+    )
+    assert result.status == "target_not_found" and not result.matches

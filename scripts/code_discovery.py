@@ -7,13 +7,13 @@ uv run python -m scripts.code_discovery --kb-id UUID get-source CHUNK_UUID
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 import uuid
 
 import httpx
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
+from ai.reference_types import ReferenceSearchResult
 from ai.types import SourceExcerpt, SymbolSearchResult
 
 
@@ -26,6 +26,11 @@ def main(argv: list[str] | None = None) -> int:
     find.add_argument("name")
     find.add_argument("--path")
     find.add_argument("--source-id", type=uuid.UUID)
+    refs = commands.add_parser("find-references")
+    refs.add_argument("name")
+    refs.add_argument("--path", required=True)
+    refs.add_argument("--source-id", type=uuid.UUID, required=True)
+    refs.add_argument("--module-root", default="")
     source = commands.add_parser("get-source")
     source.add_argument("chunk_id", type=uuid.UUID)
     args = parser.parse_args(argv)
@@ -36,6 +41,14 @@ def main(argv: list[str] | None = None) -> int:
             params["path"] = args.path
         if args.source_id:
             params["source_id"] = str(args.source_id)
+    elif args.command == "find-references":
+        route = f"/knowledge-bases/{args.kb_id}/references"
+        params = {
+            "name": args.name,
+            "path": args.path,
+            "source_id": str(args.source_id),
+            "module_root": args.module_root,
+        }
     else:
         route = f"/knowledge-bases/{args.kb_id}/sources/chunks/{args.chunk_id}"
         params = {}
@@ -48,9 +61,14 @@ def main(argv: list[str] | None = None) -> int:
                     body.extend(block)
                     if len(body) > 131072:
                         raise ValueError("source tool response exceeded byte budget")
-        model = SymbolSearchResult if args.command == "find-symbol" else SourceExcerpt
+        models: dict[str, type[BaseModel]] = {
+            "find-symbol": SymbolSearchResult,
+            "find-references": ReferenceSearchResult,
+            "get-source": SourceExcerpt,
+        }
+        model = models[args.command]
         result = model.model_validate_json(bytes(body))
-        print(json.dumps(result.model_dump(), indent=2, ensure_ascii=False))
+        print(result.model_dump_json(indent=2))
         return 0
     except httpx.HTTPStatusError as exc:
         print(f"Code lookup failed: HTTP {exc.response.status_code}", file=sys.stderr)

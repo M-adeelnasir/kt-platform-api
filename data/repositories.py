@@ -518,6 +518,25 @@ class ChunkRepository(ScopedRepository):
             stmt.order_by(Document.repository_path, Chunk.ordinal, Chunk.id).limit(limit)
         ).all()
 
+    def reference_candidates(
+        self,
+        knowledge_base_id: uuid.UUID,
+        source_id: uuid.UUID,
+    ) -> list[tuple[Chunk, Document, RepositorySnapshot]]:
+        """One current repository source, with an overflow sentinel instead of truncation."""
+        stmt = (
+            self._for_kb(knowledge_base_id)
+            .add_columns(Document, RepositorySnapshot)
+            .where(
+                Source.id == source_id,
+                Source.type == "repository_snapshot",
+                func.lower(Document.repository_path).endswith(".py"),
+            )
+            .order_by(Document.repository_path, Chunk.ordinal, Chunk.id)
+            .limit(257)
+        )
+        return [(c, d, s) for c, d, s in self._session.execute(stmt)]
+
     def get_many(
         self, chunk_ids: Sequence[uuid.UUID], *, knowledge_base_id: uuid.UUID | None = None
     ) -> dict[uuid.UUID, Chunk]:

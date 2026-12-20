@@ -2,6 +2,10 @@
 
 Implemented: 2026-12-20. First protocol/workflow slices of milestones 10 and 11.
 
+This lesson records server version 1.0.0 and its three initial tools. The subsequent
+[Lesson 15](15-python-import-reference-discovery.md) adds a fourth reference tool in
+version 1.1.0; the original smoke and contract versions retain their historical identities.
+
 A client can now discover three read-only MCP tools and resolve one exact Python definition
 through the existing scoped API. The same deterministic workflow can save a local checkpoint
 and resume by reading current evidence again. No model chooses tools, generates a plan, or

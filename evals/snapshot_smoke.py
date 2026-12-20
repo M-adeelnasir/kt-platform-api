@@ -141,6 +141,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--expect-source-symbol")
     parser.add_argument("--expect-source-parameter")
     parser.add_argument("--mcp-symbol", help="exercise MCP tools and checkpoint workflow")
+    parser.add_argument("--references-symbol", help="exercise one-hop API/MCP reference candidates")
+    parser.add_argument("--references-path")
+    parser.add_argument("--module-root", default="")
+    parser.add_argument("--expect-reference-path")
     parser.add_argument(
         "--symbol", help="also exercise the symbol API and read-only CLI in process"
     )
@@ -318,7 +322,8 @@ def main(argv: list[str] | None = None) -> int:
                     }
                 symbol_tools = None
                 mcp_tools = None
-                if args.symbol or args.mcp_symbol:
+                reference_tools = None
+                if args.symbol or args.mcp_symbol or args.references_symbol:
                     from fastapi.testclient import TestClient
 
                     from app.deps import RequestContext, db_session, get_request_context
@@ -330,7 +335,7 @@ def main(argv: list[str] | None = None) -> int:
                     app.dependency_overrides[get_request_context] = lambda: RequestContext(
                         workspace, member
                     )
-                    symbol_name = args.symbol or args.mcp_symbol
+                    symbol_name = args.symbol or args.mcp_symbol or args.references_symbol
                     started = perf_counter()
                     with TestClient(app) as api:
                         response = api.get(
@@ -392,6 +397,26 @@ def main(argv: list[str] | None = None) -> int:
                                 args.mcp_symbol,
                             )
                         )
+                    if args.references_symbol:
+                        from ai.reference_types import ReferenceTarget
+                        from core.code_tools import ToolBinding
+                        from evals.reference_smoke import exercise_references
+
+                        if not args.references_path:
+                            raise ValueError("reference smoke requires --references-path")
+                        reference_tools = asyncio.run(
+                            exercise_references(
+                                app,
+                                ToolBinding(base_url="http://testserver", knowledge_base_id=kb_id),
+                                ReferenceTarget(
+                                    name=args.references_symbol,
+                                    path=args.references_path,
+                                    source_id=source_id,
+                                    module_root=args.module_root,
+                                ),
+                                args.expect_reference_path,
+                            )
+                        )
                 payload = {
                     "schema_version": 1,
                     "generated_at": datetime.now(UTC).isoformat(),
@@ -420,6 +445,7 @@ def main(argv: list[str] | None = None) -> int:
                     "generation": generation,
                     "symbol_tools": symbol_tools,
                     "mcp_tools": mcp_tools,
+                    "reference_tools": reference_tools,
                     "production_database_or_vectors_written": False,
                     "quality_or_load_benchmark": False,
                     "implementation_sha256": measured_code,
