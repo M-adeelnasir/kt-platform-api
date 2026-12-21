@@ -8,7 +8,7 @@
     "errors": 0,
     "skipped": 0
   },
-  "elapsed_seconds": 17.029414699878544,
+  "elapsed_seconds": 15.4040737003088,
   "platform": "Windows-11-10.0.26300-SP0",
   "python": "3.12.10",
   "private_cluster_stopped": true,

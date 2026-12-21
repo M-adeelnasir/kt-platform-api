@@ -39,7 +39,10 @@ def run_checks(postgres_bin: Path, *, report: Path | None = None) -> int:
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
-    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    if sys.platform == "win32":
+        flags = subprocess.CREATE_NO_WINDOW
+    else:
+        flags = 0
 
     def control(arguments: list[str], timeout: int = 60) -> subprocess.CompletedProcess[str]:
         # Windows server descendants can inherit pipe handles after pg_ctl exits.
