@@ -148,15 +148,14 @@ def synthesize(workspace_id: uuid.UUID, knowledge_base_id: uuid.UUID) -> dict[st
         if workspace is None or kb is None:
             raise ValueError("workspace or knowledge base not found")
         subject = kb.subject_person_name
+        content_revision = kb.content_revision
 
         digest, refs = _digest(session, workspace_id, knowledge_base_id)
         if digest == "(no material)":
             raise ValueError("no ingested material to synthesize yet")
 
         item_repo = KnowledgeItemRepository(session, workspace_id)
-        item_repo.delete_for_kb(knowledge_base_id)  # fresh regeneration
-
-        count = 0
+        generated = []
         for artifact in [*_ARTIFACTS, _GAP_ARTIFACT]:
             body = _generate(subject, digest, artifact)
             # Verify factual artifacts against the source; the gap section is speculative by
@@ -164,12 +163,18 @@ def synthesize(workspace_id: uuid.UUID, knowledge_base_id: uuid.UUID) -> dict[st
             if body and artifact.kind != "gap":
                 body = _verify(subject, digest, artifact.title, body)
             if body:
-                item_repo.create(
-                    knowledge_base_id=knowledge_base_id,
-                    kind=artifact.kind,
-                    title=artifact.title,
-                    body=body,
-                    source_refs=refs,
-                )
-                count += 1
-        return {"items": count}
+                generated.append((artifact, body))
+        KnowledgeBaseRepository(session, workspace_id).require_revision(
+            knowledge_base_id, content_revision
+        )
+        item_repo.delete_for_kb(knowledge_base_id)
+        for artifact, body in generated:
+            item_repo.create(
+                knowledge_base_id=knowledge_base_id,
+                kind=artifact.kind,
+                title=artifact.title,
+                body=body,
+                source_refs=refs,
+                content_revision=content_revision,
+            )
+        return {"items": len(generated)}

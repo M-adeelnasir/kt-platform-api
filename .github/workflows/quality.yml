@@ -46,5 +46,7 @@ jobs:
         run: uv run --no-sync ruff check .
       - name: Type check
         run: uv run --no-sync mypy .
+      - name: Compile PostgreSQL migrations offline
+        run: uv run --no-sync alembic upgrade head --sql
       - name: Unit and isolated API tests
         run: uv run --no-sync pytest -q

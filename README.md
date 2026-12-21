@@ -31,15 +31,14 @@ It's aimed at any knowledge-worker team (engineering, product, data, sales, HR),
    knowledge the artifacts don't contain (by text, voice, or video). *This is the moat.*
 3. **Synthesize** — turn raw inputs + interviews into structured knowledge (system overview,
    gotchas & landmines, glossary, runbook, contacts) and detect knowledge gaps.
-4. **Serve** — an **oracle** that answers questions with citations and **abstains when the answer
-   isn't in the sources** (it never guesses), plus a successor onboarding path and exports.
+4. **Serve** — cited answers with explicit abstention paths and optional evidence-verification
+   checks, plus successor onboarding and exports.
 
 ## Key features
 
-- **Grounded-answers contract** — every oracle answer is generated only from retrieved sources,
-  cites them, and explicitly says when something isn't covered. A confidently wrong answer is the
-  worst failure mode for knowledge transfer, so this is enforced in the AI layer and measured by
-  the eval harness.
+- **Grounded-answers contract** — retrieves source context for generation and enforces response/
+  citation contracts with explicit abstention paths. Optional claim-evidence verification and
+  regression benchmarks track unsupported-output failures.
 - **Connectors** — GitHub, Google Workspace (Drive/Docs/Gmail), Atlassian (Jira/Confluence), and
   Microsoft 365 (Outlook/OneDrive/SharePoint/Teams), behind one `Connector` interface. New sources
   are plugins; tokens are encrypted at rest.
@@ -70,36 +69,26 @@ Models sit behind `LLMProvider` / `Embedder` interfaces — the MVP runs free/lo
 Changing the embedding model requires re-embedding and a versioned index migration, even when
 the new model has the same vector dimension.
 
-## Engineering learning and development
+## Platform capabilities and engineering evidence
 
-The [engineering roadmap](docs/engineering/README.md) connects retrieval, evaluation, evidence
-verification, developer tooling, and systems engineering to testable milestones in this repository.
-Start with [Lesson 1: the grounded-answer boundary](docs/engineering/01-grounded-answers.md).
-Then use [Lesson 2: retrieval evaluation](docs/engineering/02-retrieval-evaluation.md) and the
-[recorded dense baseline](docs/engineering/results/README.md).
-The [developer dataset lesson](docs/engineering/03-developer-dataset.md) introduces frozen source
-evidence and a 30-question benchmark with separate development and reserved test groups.
-The [model-selection lesson](docs/engineering/04-model-selection.md) explains input profiles,
-embedding validation, and controlled development-set comparisons.
-The [hybrid-search lesson](docs/engineering/05-hybrid-retrieval.md) covers BM25, reciprocal rank
-fusion, scoped live retrieval modes, capacity limits, and the development ablation.
-The [reranking lesson](docs/engineering/06-cross-encoder-reranking.md) adds an optional pinned
-CPU cross-encoder, token-window budgets, explicit failures, and fixed-pool quality comparisons.
-The [structured-context lesson](docs/engineering/07-structured-context.md) separates lexical
-headers from parent expansion, preserves child citations, and measures context coverage and cost.
-The [source-provenance lesson](docs/engineering/08-versioned-source-provenance.md) adds committed
-Git snapshots, staged publication, historical source lookup, and commit/blob/path/line citations.
-The [Python AST lesson](docs/engineering/09-python-ast-chunking.md) adds versioned definition
-chunks and semantic parents, with a measured regression that keeps word windows as the default.
-The [claim-verification lesson](docs/engineering/10-claim-verification.md) adds optional
-claim-to-citation NLI, threshold calibration, explicit abstention, and code-check boundaries.
-The [source-fact lesson](docs/engineering/11-python-source-facts.md) adds bounded Python
-definition/default checks and server-rendered, revision-linked syntax claims.
-The [embedding cache lesson](docs/engineering/12-embedding-cache-and-traces.md) adds bounded
-document batches, scoped reuse, stage traces, and a measured empty/warm-cache tradeoff.
-The [developer-tool lesson](docs/engineering/13-read-only-developer-tools.md) adds current
-Python symbol/source lookup through a read-only API/CLI and Windows/Linux CI configuration.
-The roadmap distinguishes implemented behavior from planned capabilities and measured results.
+- **Source synchronization:** changed documents refresh their searchable chunks; explicit
+  deletion events retire current evidence. Sync leases coordinate workers, and a durable
+  outbox retries retired-vector cleanup. See [connector operations](docs/operations/connector-sync.md).
+- **Retrieval:** scoped dense/BM25/hybrid candidates, optional cross-encoder reranking,
+  bounded context expansion, and embedding caching. Optional modes have independent rollout gates.
+- **Source provenance:** immutable repository snapshots and exact commit/blob/path/line
+  references, with current and historical source lookup.
+- **Developer tools:** read-only code search, Python symbol/reference discovery, CLI/MCP
+  interfaces, and bounded resumable investigations.
+- **Fresh generated content:** source revisions invalidate older summaries and fence
+  in-flight answer/synthesis publication when the underlying material changes.
+- **Validation:** [architecture decisions](docs/engineering/decisions),
+  [reproducible benchmarks](docs/engineering/results/README.md), a frozen development dataset,
+  and Windows/Linux CI for lint, strict typing, and isolated integration tests.
+
+Benchmark results document measured conditions and tradeoffs. Experimental ANN/quantization
+runners are offline tools; shared deployment still requires external identity, live PostgreSQL/
+provider validation, and service load/deadline checks.
 
 ## Tech stack
 

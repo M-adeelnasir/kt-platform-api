@@ -60,7 +60,7 @@ def ingest_text_task(
 
 @celery_app.task(name="jobs.sync_source")  # type: ignore[untyped-decorator]  # celery is untyped
 def sync_source_task(workspace_id: str, source_id: str) -> dict[str, object]:
-    """Pull a connected source and ingest new documents. Returns SyncStats as a dict."""
+    """Refresh source documents and explicit deletions. Returns SyncStats as a dict."""
     _ensure_api_on_path()
     from core.connectors import sync_source
 
@@ -79,9 +79,7 @@ def synthesize_task(workspace_id: str, knowledge_base_id: str) -> dict[str, obje
 
 @celery_app.task(name="jobs.poll_sources")  # type: ignore[untyped-decorator]  # celery is untyped
 def poll_sources_task() -> dict[str, object]:
-    """Beat-scheduled: enqueue a sync for every connected source (idempotent — only new items
-    get ingested). This is the automatic-capture loop.
-    """
+    """Queue source refreshes and pending vector cleanup for each workspace."""
     _ensure_api_on_path()
     from data.db import session_scope
     from data.repositories import SourceRepository, WorkspaceRepository
@@ -89,7 +87,19 @@ def poll_sources_task() -> dict[str, object]:
     enqueued = 0
     with session_scope() as session:
         for ws in WorkspaceRepository(session).list_all():
+            cleanup_vectors_task.delay(str(ws.id))
             for src in SourceRepository(session, ws.id).list_connected():
                 sync_source_task.delay(str(ws.id), str(src.id))
                 enqueued += 1
     return {"enqueued": enqueued}
+
+
+@celery_app.task(name="jobs.cleanup_vectors")  # type: ignore[untyped-decorator]  # celery is untyped
+def cleanup_vectors_task(workspace_id: str) -> dict[str, object]:
+    """Retry durable retired-vector cleanup independently of connector availability."""
+    from dataclasses import asdict
+
+    _ensure_api_on_path()
+    from core.vector_cleanup import cleanup_pending_vectors
+
+    return asdict(cleanup_pending_vectors(uuid.UUID(workspace_id)))

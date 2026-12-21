@@ -31,7 +31,7 @@ from ai.telemetry import stage, traced
 from ai.types import Citation, GroundedAnswer, LLMMessage, SourceFact, SourceReference
 from ai.verification import CLAIM_PROMPT, SOURCE_FACT_PROMPT, VerificationPolicy, verify_claims
 from config import get_settings
-from core.provenance import verified_sources
+from core.provenance import ProvenanceError, verified_sources
 from core.source_facts import source_fact_catalogues
 from core.source_structure import SourceStructure
 from data.models import Workspace
@@ -41,6 +41,7 @@ from data.repositories import (
     KnowledgeBaseRepository,
     QaQueryRepository,
     SourceRepository,
+    StaleKnowledgeError,
 )
 from data.snapshots import SnapshotRepository
 from vector import get_vector_store
@@ -398,6 +399,11 @@ def answer_question(
     question: str,
     top_k: int = TOP_K,
 ) -> GroundedAnswer:
+    kb_repo = KnowledgeBaseRepository(session, workspace.id)
+    kb = kb_repo.get(knowledge_base_id)
+    if kb is None:
+        raise ProvenanceError("knowledge base no longer exists")
+    content_revision = kb.content_revision
     retrieved = retrieve(
         session,
         workspace=workspace,
@@ -417,10 +423,15 @@ def answer_question(
         )
         for c in retrieved
     ]
-    kb = KnowledgeBaseRepository(session, workspace.id).get(knowledge_base_id)
     subject = kb.subject_person_name if kb else None
     result = generate_grounded_answer(question, context, subject=subject)
     with stage("qa_log"):
+        try:
+            kb_repo.require_revision(knowledge_base_id, content_revision)
+        except StaleKnowledgeError as exc:
+            raise ProvenanceError(
+                "source material changed while generating the answer; retry"
+            ) from exc
         _log(session, workspace, knowledge_base_id, question, result)
     return result
 

@@ -21,6 +21,7 @@ from ai.providers import document_service
 from ai.telemetry import count, stage, traced
 from core.repository_snapshot import SnapshotError, SnapshotManifest, text_hash
 from data.models import Chunk, Document, RepositorySnapshot, Workspace
+from data.repositories import KnowledgeBaseRepository
 from data.snapshots import SnapshotRepository
 from vector.client import VectorRecord, VectorStore
 from vector.snapshots import snapshot_namespace
@@ -291,6 +292,7 @@ def publish_snapshot(
         session.flush()
         if not repo.activate(source_id, manifest.commit, expected_head):
             raise SnapshotError("publication lost its active-commit precondition")
+        KnowledgeBaseRepository(session, workspace.id).touch_content(knowledge_base_id)
         with stage("activation_commit"):
             session.commit()  # Ready state + head pointer become visible together.
     except Exception:

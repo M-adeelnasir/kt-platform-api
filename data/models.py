@@ -113,6 +113,9 @@ class KnowledgeBase(Base, TimestampMixin):
     )
     subject_person_name: Mapped[str] = mapped_column(String(255), nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="active")
+    content_revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
 
 
 class Source(Base, TimestampMixin):
@@ -131,6 +134,10 @@ class Source(Base, TimestampMixin):
     encrypted_tokens: Mapped[bytes | None] = mapped_column(nullable=True)
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     sync_cursor: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sync_lease_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    sync_lease_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="connected")
 
 
@@ -185,6 +192,10 @@ class Document(Base, TimestampMixin):
     repository_path: Mapped[str | None] = mapped_column(String(384), nullable=True)
     blob_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)
     content_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    ingestion_revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     __table_args__ = (
         Index("ix_documents_source_external", "source_id", "external_id", unique=True),
@@ -213,6 +224,25 @@ class Chunk(Base):
     end_line: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     __table_args__ = (Index("ix_chunks_document_ordinal", "document_id", "ordinal", unique=True),)
+
+
+class VectorCleanupJob(Base, TimestampMixin):
+    __tablename__ = "vector_cleanup_jobs"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    knowledge_base_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("knowledge_bases.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    namespace: Mapped[str] = mapped_column(String(255), nullable=False)
+    vector_ids_json: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    last_error: Mapped[str | None] = mapped_column(String(128), nullable=True)
 
 
 class Interview(Base, TimestampMixin):
@@ -265,6 +295,9 @@ class KnowledgeItem(Base, TimestampMixin):
     title: Mapped[str] = mapped_column(Text, nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     source_refs_json: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, default=list)
+    content_revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
 
 
 class QaQuery(Base, TimestampMixin):

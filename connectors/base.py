@@ -16,12 +16,13 @@ from pydantic import BaseModel, Field
 class NormalizedDoc(BaseModel):
     """A source artifact normalized to text + metadata, ready for ingestion."""
 
-    external_id: str  # stable id within the source (dedupe key per source)
+    external_id: str = Field(min_length=1, max_length=512)
     title: str
     text: str
     author: str | None = None
     url: str | None = None
     kind: str = "document"  # drive | docs | gmail | github | ...
+    deleted: bool = False  # Explicit provider event; absence from a bounded poll is never deletion.
 
 
 class OAuthConnector(Protocol):
@@ -46,4 +47,9 @@ class SyncStats(BaseModel):
     fetched: int = 0
     ingested: int = 0
     chunks: int = 0
+    updated: int = 0
+    unchanged: int = 0
+    deleted: int = 0
+    cleanup_pending: int = 0
+    skipped_busy: bool = False
     errors: list[str] = Field(default_factory=list)

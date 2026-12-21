@@ -11,7 +11,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import Select, and_, case, func, or_, select
+from sqlalchemy import Select, and_, case, func, or_, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -33,16 +33,23 @@ from data.models import (
 
 
 def _current_evidence() -> ColumnElement[bool]:
-    return or_(
-        and_(Document.snapshot_id.is_(None), Source.type != "repository_snapshot"),
-        and_(
-            Source.type == "repository_snapshot",
-            RepositorySnapshot.state == "ready",
-            RepositorySnapshot.source_id == Source.id,
-            RepositorySnapshot.workspace_id == Source.workspace_id,
-            RepositorySnapshot.commit_sha == Source.sync_cursor,
+    return and_(
+        Document.deleted_at.is_(None),
+        or_(
+            and_(Document.snapshot_id.is_(None), Source.type != "repository_snapshot"),
+            and_(
+                Source.type == "repository_snapshot",
+                RepositorySnapshot.state == "ready",
+                RepositorySnapshot.source_id == Source.id,
+                RepositorySnapshot.workspace_id == Source.workspace_id,
+                RepositorySnapshot.commit_sha == Source.sync_cursor,
+            ),
         ),
     )
+
+
+class StaleKnowledgeError(RuntimeError):
+    pass
 
 
 class WorkspaceRepository:
@@ -134,12 +141,34 @@ class KnowledgeBaseRepository(ScopedRepository):
         )
         return self._session.scalars(stmt).all()
 
-    def get(self, kb_id: uuid.UUID) -> KnowledgeBase | None:
+    def get(self, kb_id: uuid.UUID, *, lock: bool = False) -> KnowledgeBase | None:
         stmt = select(KnowledgeBase).where(
             KnowledgeBase.workspace_id == self.workspace_id,
             KnowledgeBase.id == kb_id,
         )
+        if lock:
+            # PostgreSQL NO KEY UPDATE serializes revisions without blocking FK key-share reads.
+            stmt = stmt.with_for_update(key_share=True).execution_options(populate_existing=True)
         return self._session.scalars(stmt).first()
+
+    def touch_content(self, kb_id: uuid.UUID) -> int:
+        revision = self._session.execute(
+            update(KnowledgeBase)
+            .where(
+                KnowledgeBase.workspace_id == self.workspace_id,
+                KnowledgeBase.id == kb_id,
+            )
+            .values(content_revision=KnowledgeBase.content_revision + 1)
+            .returning(KnowledgeBase.content_revision)
+        ).scalar_one_or_none()
+        if revision is None:
+            raise ValueError("knowledge base not found")
+        return int(revision)
+
+    def require_revision(self, kb_id: uuid.UUID, expected: int) -> None:
+        kb = self.get(kb_id, lock=True)
+        if kb is None or kb.content_revision != expected:
+            raise StaleKnowledgeError("source material changed; regenerate knowledge artifacts")
 
     def get_by_employee(self, employee_id: uuid.UUID) -> KnowledgeBase | None:
         stmt = select(KnowledgeBase).where(
@@ -267,10 +296,12 @@ class SourceRepository(ScopedRepository):
         self._session.flush()
         return source
 
-    def get(self, source_id: uuid.UUID) -> Source | None:
+    def get(self, source_id: uuid.UUID, *, lock: bool = False) -> Source | None:
         stmt = select(Source).where(
             Source.workspace_id == self.workspace_id, Source.id == source_id
         )
+        if lock:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         return self._session.scalars(stmt).first()
 
     def list_for_kb(self, knowledge_base_id: uuid.UUID) -> Sequence[Source]:
@@ -363,8 +394,10 @@ class DocumentRepository(ScopedRepository):
         title: str | None = None,
         author: str | None = None,
         url: str | None = None,
+        document_id: uuid.UUID | None = None,
     ) -> Document:
         doc = Document(
+            **({"id": document_id} if document_id is not None else {}),
             workspace_id=self.workspace_id,
             source_id=source_id,
             external_id=external_id,
@@ -389,7 +422,7 @@ class DocumentRepository(ScopedRepository):
             Document.source_id == source_id,
             Document.external_id == external_id,
         )
-        return self._session.scalars(stmt).first()
+        return self._session.scalars(stmt.execution_options(populate_existing=True)).first()
 
     def list_for_kb(self, knowledge_base_id: uuid.UUID) -> Sequence[Document]:
         """Current scoped documents for interview/synthesis; historical evidence is explicit."""
@@ -435,9 +468,15 @@ class ChunkRepository(ScopedRepository):
         return self._session.scalars(stmt).all()
 
     def add(
-        self, document_id: uuid.UUID, ordinal: int, text: str, token_count: int | None = None
+        self,
+        document_id: uuid.UUID,
+        ordinal: int,
+        text: str,
+        token_count: int | None = None,
+        chunk_id: uuid.UUID | None = None,
     ) -> Chunk:
         chunk = Chunk(
+            **({"id": chunk_id} if chunk_id is not None else {}),
             workspace_id=self.workspace_id,
             document_id=document_id,
             ordinal=ordinal,
@@ -447,6 +486,29 @@ class ChunkRepository(ScopedRepository):
         self._session.add(chunk)
         self._session.flush()
         return chunk
+
+    def for_document(self, knowledge_base_id: uuid.UUID, document_id: uuid.UUID) -> Sequence[Chunk]:
+        rows = self._session.scalars(
+            self._for_kb(knowledge_base_id)
+            .where(
+                Chunk.document_id == document_id,
+            )
+            .order_by(Chunk.ordinal)
+            .limit(2049)
+        ).all()
+        if len(rows) > 2048:
+            raise ValueError("document chunk cleanup budget exceeded")
+        return rows
+
+    def existing_ids(self, ids: Sequence[uuid.UUID]) -> set[uuid.UUID]:
+        return set(
+            self._session.scalars(
+                select(Chunk.id).where(
+                    Chunk.workspace_id == self.workspace_id,
+                    Chunk.id.in_(ids),
+                )
+            ).all()
+        )
 
     def _for_kb(
         self, knowledge_base_id: uuid.UUID, *, current_only: bool = True
@@ -655,8 +717,13 @@ class KnowledgeItemRepository(ScopedRepository):
         title: str,
         body: str,
         source_refs: list[dict[str, object]] | None = None,
+        content_revision: int | None = None,
     ) -> KnowledgeItem:
+        kb = KnowledgeBaseRepository(self._session, self.workspace_id).get(knowledge_base_id)
+        if kb is None:
+            raise ValueError("knowledge base not found")
         item = KnowledgeItem(
+            content_revision=kb.content_revision if content_revision is None else content_revision,
             workspace_id=self.workspace_id,
             knowledge_base_id=knowledge_base_id,
             kind=kind,
@@ -671,9 +738,12 @@ class KnowledgeItemRepository(ScopedRepository):
     def list_for_kb(self, knowledge_base_id: uuid.UUID) -> Sequence[KnowledgeItem]:
         stmt = (
             select(KnowledgeItem)
+            .join(KnowledgeBase, KnowledgeItem.knowledge_base_id == KnowledgeBase.id)
             .where(
                 KnowledgeItem.workspace_id == self.workspace_id,
                 KnowledgeItem.knowledge_base_id == knowledge_base_id,
+                KnowledgeBase.workspace_id == self.workspace_id,
+                KnowledgeItem.content_revision == KnowledgeBase.content_revision,
             )
             .order_by(KnowledgeItem.created_at.asc())
         )

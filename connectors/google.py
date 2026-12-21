@@ -137,7 +137,7 @@ class GoogleConnector:
                 skipped += 1
                 continue
 
-            if not text or not text.strip():
+            if text is None:
                 continue
             owners = f.get("owners") or []
             author = owners[0].get("displayName") if owners else None
@@ -151,6 +151,19 @@ class GoogleConnector:
             )
         if skipped:
             logger.info("drive sync skipped %d non-text files (cap %d)", skipped, DRIVE_MAX)
+        # A bounded trash listing produces explicit tombstones, never an absence sweep.
+        trashed = (
+            service.files()
+            .list(
+                q="trashed = true",
+                orderBy="modifiedTime desc",
+                pageSize=DRIVE_MAX,
+                fields="files(id)",
+            )
+            .execute()
+        )
+        for item in trashed.get("files", []):
+            yield NormalizedDoc(external_id=f"drive:{item['id']}", title="", text="", deleted=True)
 
     # --- Gmail ---
     def _sync_gmail(self, creds: Credentials) -> Iterator[NormalizedDoc]:
