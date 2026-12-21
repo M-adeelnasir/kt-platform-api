@@ -49,4 +49,47 @@ jobs:
       - name: Compile PostgreSQL migrations offline
         run: uv run --no-sync alembic upgrade head --sql
       - name: Unit and isolated API tests
-        run: uv run --no-sync pytest -q
+        run: uv run --no-sync pytest -q -m "not postgres"
+
+  postgres-integration:
+    name: PostgreSQL 18 integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_USER: kt_test
+          POSTGRES_PASSWORD: disposable-ci-only
+          POSTGRES_DB: kt_test_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kt_test -d kt_test_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      KT_TEST_DATABASE_URL: postgresql+psycopg://kt_test:disposable-ci-only@127.0.0.1:5432/kt_test_ci
+      DATABASE_URL: postgresql+psycopg://kt_test:disposable-ci-only@127.0.0.1:5432/kt_test_ci
+      OLLAMA_BASE_URL: http://127.0.0.1:9
+      EMBED_CACHE_ENABLED: "false"
+      VERIFICATION_ENABLED: "false"
+      RERANK_ENABLED: "false"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.10.2"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Install locked dependencies
+        run: uv sync --frozen --extra verification --extra rerank --extra agents --extra indexes
+      - name: Migrations, transactions, locks, and connector lifecycle
+        run: >-
+          uv run --no-sync pytest -q -m postgres --require-postgres
+          tests/integration tests/test_connector_lifecycle.py

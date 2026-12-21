@@ -84,11 +84,12 @@ the new model has the same vector dimension.
   in-flight answer/synthesis publication when the underlying material changes.
 - **Validation:** [architecture decisions](docs/engineering/decisions),
   [reproducible benchmarks](docs/engineering/results/README.md), a frozen development dataset,
-  and Windows/Linux CI for lint, strict typing, and isolated integration tests.
+  Windows/Linux CI for lint, strict typing, and isolated integration tests, plus a dedicated
+  [PostgreSQL migration/concurrency gate](docs/operations/postgres-integration.md).
 
 Benchmark results document measured conditions and tradeoffs. Experimental ANN/quantization
-runners are offline tools; shared deployment still requires external identity, live PostgreSQL/
-provider validation, and service load/deadline checks.
+runners are offline tools; shared deployment still requires external identity, application
+database rollout, live provider validation, and service load/deadline checks.
 
 ## Tech stack
 
@@ -146,6 +147,10 @@ Windows.)
 ```bash
 uv run ruff check . && uv run mypy . && uv run pytest
 ```
+
+Real PostgreSQL checks are opt-in locally and mandatory in their dedicated CI job. See
+[database integration operations](docs/operations/postgres-integration.md) to run them on a
+private cluster; normal tests do not require application database credentials.
 
 > All configuration and secrets are read via `pydantic-settings` from `.env` (never committed);
 > connector tokens are encrypted at rest.

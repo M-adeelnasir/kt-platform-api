@@ -10,7 +10,7 @@ from typing import cast
 from unittest.mock import Mock
 
 import pytest
-from sqlalchemy import JSON, MetaData, create_engine, select
+from sqlalchemy import JSON, Engine, MetaData, create_engine, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -87,18 +87,21 @@ class Environment:
     cache: EmbeddingCache
 
 
-@pytest.fixture
-def env(monkeypatch: pytest.MonkeyPatch) -> Iterator[Environment]:
-    engine = create_engine(
-        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
-    )
-    metadata = MetaData()
-    for table in Base.metadata.sorted_tables:
-        copy = table.to_metadata(metadata)
-        for column in copy.c:
-            if isinstance(column.type, JSONB):
-                column.type = JSON()
-    metadata.create_all(engine)
+@pytest.fixture(params=["sqlite", pytest.param("postgres", marks=pytest.mark.postgres)])
+def env(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> Iterator[Environment]:
+    if request.param == "postgres":
+        engine = cast(Engine, request.getfixturevalue("postgres_database"))
+    else:
+        engine = create_engine(
+            "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
+        )
+        metadata = MetaData()
+        for table in Base.metadata.sorted_tables:
+            copy = table.to_metadata(metadata)
+            for column in copy.c:
+                if isinstance(column.type, JSONB):
+                    column.type = JSON()
+        metadata.create_all(engine)
     sessions = sessionmaker(bind=engine, expire_on_commit=False, autoflush=False)
     with sessions.begin() as session:
         workspace = Workspace(id=uuid.uuid4(), name="lifecycle", pinecone_namespace="lifecycle")
@@ -113,7 +116,11 @@ def env(monkeypatch: pytest.MonkeyPatch) -> Iterator[Environment]:
             type="google",
             encrypted_tokens=b"test-token-placeholder",
         )
-        session.add_all([workspace, kb, other, source])
+        session.add(workspace)
+        session.flush()
+        session.add_all([kb, other])
+        session.flush()
+        session.add(source)
     embedder, store, cache = Embedder(), Store(), EmbeddingCache()
     settings = Settings(embed_cache_enabled=True, embed_cache_model_digest="a" * 64)
     monkeypatch.setattr("data.db.SessionLocal", sessions)
@@ -125,7 +132,12 @@ def env(monkeypatch: pytest.MonkeyPatch) -> Iterator[Environment]:
     monkeypatch.setattr("ai.providers.get_document_cache", lambda: cache)
     monkeypatch.setattr("core.vector_cleanup.get_vector_store", lambda: store)
     yield Environment(sessions, workspace.id, kb.id, source.id, other.id, embedder, store, cache)
-    engine.dispose()
+    with sessions.begin() as session:
+        persisted = session.get(Workspace, workspace.id)
+        if persisted is not None:
+            session.delete(persisted)
+    if request.param == "sqlite":
+        engine.dispose()
 
 
 def ingest(

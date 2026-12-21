@@ -222,8 +222,11 @@ inventing a universal target or summing unrelated metrics into a single winner s
   record a real Git/model/live-retrieval source-resolution smoke using isolated storage.
 - [x] Validate this implementation: 241 tests, Ruff, and mypy (110 files) pass; exercise the
   migration up/down on representative SQLite tables and compile PostgreSQL DDL.
-- [ ] Correct local PostgreSQL authentication and apply/verify the migration there before
-  running the updated API; test PostgreSQL concurrency and vector-backend readiness.
+- [x] Verify the full migration chain, legacy-data backfills, schema agreement, transaction
+  visibility, and worker locks on a private native PostgreSQL cluster; add a required CI
+  database gate. See [PostgreSQL operations](../operations/postgres-integration.md).
+- [ ] Apply/verify migrations on the intended application database before running the updated
+  API, and validate live vector-backend readiness.
 - [ ] Complete incremental blob/embedding reuse, stage/history retention, derived-artifact
   invalidation, other-connector freshness, operational load gates, and provenance teach-back.
 - [x] Add an explicit Python AST snapshot policy with original layout, definition/method
@@ -353,8 +356,14 @@ inventing a universal target or summing unrelated metrics into a single winner s
 - [ ] Complete representative scale/concurrency/RSS/service measurements, supported provider
   rollout/rollback/update/delete/filter gates, independent labels, and both teach-backs.
 
-Next implementation: connector update/delete freshness and derived-cache invalidation,
-continuing the source-consistency and operational gates. Independent
+- [x] Implement connector update/delete freshness, derived-content revision fences, process
+  cache invalidation, renewable sync leases, and durable retired-vector cleanup. See
+  [connector operations](../operations/connector-sync.md).
+- [x] Verify these lifecycle paths on real PostgreSQL, with separate connections for MVCC,
+  revision/source locks, overlapping sync ownership, and nonblocking cleanup claims.
+
+Next implementation: deployment service budgets, load/deadline checks, and external-provider
+readiness, continuing the source-consistency and operational gates. Independent
 claim labels and full-answer evaluation stay open. AST promotion stays gated on a separately measured
 context/selection improvement; source provenance alone is not entailment. The
 [quantization lesson](18-vector-quantization.md),

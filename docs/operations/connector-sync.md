@@ -20,9 +20,10 @@ and rollback procedures:
 uv run --no-sync alembic upgrade head
 ```
 
-The migration chain has been compiled to PostgreSQL SQL offline; application lifecycle tests
-use isolated SQL storage. Live PostgreSQL migration/locking and external-provider validation
-are still required before shared deployment. Downgrading removes freshness visibility fields;
+The migration chain, legacy-row backfills, and concurrent lock behavior pass the
+[isolated PostgreSQL gate](postgres-integration.md). Apply and verify migrations against the
+intended application database and validate external providers before shared deployment.
+Downgrading removes freshness visibility fields;
 retained historical artifacts must not be re-exposed through older application code. Prefer
 a forward fix or a coordinated application/data rollback over an unattended schema downgrade.
 
@@ -41,8 +42,8 @@ include `fetched`, `ingested`, `updated`, `unchanged`, `deleted`, `chunks`, `err
 A source lease lasts fifteen minutes and is renewed as work progresses. Each document
 transaction checks ownership while holding the source row lock. An expired lease can be
 reclaimed; a worker that lost ownership cannot publish a later document or release its new
-owner's lease. PostgreSQL row locks coordinate workers; SQLite tests simulate ownership
-transitions but do not establish production lock behavior or provider timeout guarantees.
+owner's lease. PostgreSQL integration tests exercise separate worker connections and real
+row locks. Provider timeout guarantees and deployment load still need their own validation.
 
 Document text, current chunks, retired-vector jobs, and the knowledge-base revision publish
 in one SQL transaction. Vector upserts occur before SQL commit. Failed embedding/upsert leaves
@@ -110,11 +111,12 @@ scope, live-vector protection, bounded/fair cleanup, cache invalidation, lease c
 reclamation, stale answer/synthesis refusal, current synthesis publication, sync statistics,
 last-success timestamps, and Google trash/empty-file events. AI and vector adapters are
 controlled doubles; SQL queries, transactions, and service paths are real isolated code.
-The full regression suite has 489 passing tests, and strict typing covers 160 source files.
-Windows/Linux CI also compiles the PostgreSQL migration chain offline.
+Windows/Linux CI runs the isolated regression suite and compiles PostgreSQL DDL; the dedicated
+PostgreSQL job requires real migrations, concurrency checks, and connector lifecycle tests.
+See the [database gate](postgres-integration.md) for commands, evidence, and scope.
 
 ```powershell
-uv run --no-sync pytest -q tests/test_connector_lifecycle.py
+uv run --no-sync pytest -q -m "not postgres" tests/test_connector_lifecycle.py
 uv run --no-sync ruff check .
 uv run --no-sync mypy .
 ```
