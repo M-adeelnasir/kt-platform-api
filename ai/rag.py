@@ -432,7 +432,7 @@ def answer_question(
             raise ProvenanceError(
                 "source material changed while generating the answer; retry"
             ) from exc
-        _log(session, workspace, knowledge_base_id, question, result)
+        _log(session, workspace, knowledge_base_id, question, result, content_revision)
     return result
 
 
@@ -495,12 +495,33 @@ def _log(
     knowledge_base_id: uuid.UUID,
     question: str,
     result: GroundedAnswer,
+    content_revision: int | None = None,
 ) -> None:
-    QaQueryRepository(session, workspace.id).record(
+    from ai.nli import MODEL_ID, MODEL_REVISION
+
+    settings = get_settings()
+    row = QaQueryRepository(session, workspace.id).record(
         knowledge_base_id=knowledge_base_id,
         question=question,
         answer=result.answer,
         citations=[c.model_dump() for c in result.citations],
         abstained=result.abstained,
+        content_revision=content_revision,
+        assessment={
+            "contract_version": "kt-answer-assessment-v1",
+            "answer": result.model_dump(mode="json"),
+            "verification_enabled": settings.verification_enabled,
+            "generation_model": settings.llm_model,
+            "nli_model": MODEL_ID if settings.verification_enabled else None,
+            "nli_revision": MODEL_REVISION if settings.verification_enabled else None,
+            "policy": {
+                "entailment_threshold": settings.verification_entailment_threshold,
+                "contradiction_threshold": settings.verification_contradiction_threshold,
+                "margin": settings.verification_margin,
+            }
+            if settings.verification_enabled
+            else None,
+        },
     )
     session.commit()
+    result.query_id = str(row.id)

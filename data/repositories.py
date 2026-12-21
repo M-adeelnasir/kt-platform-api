@@ -652,6 +652,8 @@ class QaQueryRepository(ScopedRepository):
         answer: str | None,
         citations: list[dict[str, object]],
         abstained: bool,
+        content_revision: int | None = None,
+        assessment: dict[str, object] | None = None,
     ) -> QaQuery:
         row = QaQuery(
             workspace_id=self.workspace_id,
@@ -660,10 +662,50 @@ class QaQueryRepository(ScopedRepository):
             answer=answer,
             citations_json=citations,
             abstained=abstained,
+            content_revision=content_revision,
+            assessment_json=assessment,
         )
         self._session.add(row)
         self._session.flush()
         return row
+
+    def get(self, kb_id: uuid.UUID, query_id: uuid.UUID) -> QaQuery | None:
+        return self._session.scalar(
+            select(QaQuery).where(
+                QaQuery.workspace_id == self.workspace_id,
+                QaQuery.knowledge_base_id == kb_id,
+                QaQuery.id == query_id,
+            )
+        )
+
+    def history(
+        self, kb_id: uuid.UUID, *, before: uuid.UUID | None = None, limit: int = 20
+    ) -> Sequence[QaQuery]:
+        if not 1 <= limit <= 50:
+            raise ValueError("history limit must be between 1 and 50")
+        stmt = select(QaQuery).where(
+            QaQuery.workspace_id == self.workspace_id, QaQuery.knowledge_base_id == kb_id
+        )
+        if before is not None:
+            boundary = (
+                select(QaQuery.created_at)
+                .where(
+                    QaQuery.workspace_id == self.workspace_id,
+                    QaQuery.knowledge_base_id == kb_id,
+                    QaQuery.id == before,
+                )
+                .correlate(None)
+                .scalar_subquery()
+            )
+            stmt = stmt.where(
+                or_(
+                    QaQuery.created_at < boundary,
+                    and_(QaQuery.created_at == boundary, QaQuery.id < before),
+                )
+            )
+        return self._session.scalars(
+            stmt.order_by(QaQuery.created_at.desc(), QaQuery.id.desc()).limit(limit + 1)
+        ).all()
 
     def list_all(self) -> Sequence[QaQuery]:
         """All oracle interactions in the workspace (newest first) — feeds analytics."""

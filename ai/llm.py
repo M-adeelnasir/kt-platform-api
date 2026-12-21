@@ -35,10 +35,22 @@ class OllamaLLMProvider:
         base_url: str,
         model: str,
         num_ctx: int,
+        *,
+        max_output_tokens: int | None = None,
+        timeout_seconds: float | None = None,
     ) -> None:
-        self._client = Client(host=base_url)
+        if max_output_tokens is not None and not 1 <= max_output_tokens <= 8192:
+            raise ValueError("invalid generation output budget")
+        if timeout_seconds is not None and not 0 < timeout_seconds <= 600:
+            raise ValueError("invalid generation timeout")
+        self._client = (
+            Client(host=base_url)
+            if timeout_seconds is None
+            else Client(host=base_url, timeout=timeout_seconds)
+        )
         self._model = model
         self._num_ctx = num_ctx
+        self._max_output_tokens = max_output_tokens
 
     def generate(
         self,
@@ -48,6 +60,8 @@ class OllamaLLMProvider:
         temperature: float | None = None,
     ) -> LLMResult:
         options: dict[str, object] = {"num_ctx": self._num_ctx}
+        if self._max_output_tokens is not None:
+            options["num_predict"] = self._max_output_tokens
         if temperature is not None:
             options["temperature"] = temperature
         response = self._client.chat(

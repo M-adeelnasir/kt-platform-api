@@ -15,6 +15,7 @@ ReferenceReason = Literal[
     "import_associated_load",
     "local_name_load",
     "possible_shadowing_or_dynamic_scope",
+    "reexport_associated_load",
 ]
 
 
@@ -28,6 +29,8 @@ class ReferenceTarget(BaseModel):
     path: str = Field(min_length=1, max_length=384)
     source_id: uuid.UUID
     module_root: str = Field(default="", max_length=384)
+    follow_reexports: bool = False
+    max_hops: int = Field(default=3, ge=1, le=4, strict=True)
 
 
 class PythonReference(BaseModel):
@@ -38,6 +41,7 @@ class PythonReference(BaseModel):
     spelling: str = Field(max_length=1024)
     chunk_id: uuid.UUID
     source: SourceReference
+    via_modules: list[str] = Field(default_factory=list, max_length=4)
 
     @model_validator(mode="after")
     def check_span(self) -> PythonReference:

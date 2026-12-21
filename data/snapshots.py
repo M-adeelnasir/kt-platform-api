@@ -15,7 +15,13 @@ class SnapshotRepository(ScopedRepository):
     def add_rows(
         self, snapshot: RepositorySnapshot, documents: Sequence[Document], chunks: Sequence[Chunk]
     ) -> None:
-        self._session.add_all([snapshot, *documents, *chunks])
+        # These mappers intentionally have no ORM relationships. Explicit parent flushes
+        # preserve FK order on PostgreSQL as well as databases with deferred enforcement.
+        self._session.add(snapshot)
+        self._session.flush()
+        self._session.add_all(documents)
+        self._session.flush()
+        self._session.add_all(chunks)
         self._session.flush()
 
     def documents(self, snapshot_id: uuid.UUID) -> Sequence[Document]:
@@ -89,7 +95,7 @@ class SnapshotRepository(ScopedRepository):
         return bool(getattr(self._session.execute(stmt), "rowcount", 0) == 1)
 
     def active_snapshots(
-        self, knowledge_base_id: uuid.UUID, *, limit: int
+        self, knowledge_base_id: uuid.UUID, *, limit: int, source_id: uuid.UUID | None = None
     ) -> Sequence[RepositorySnapshot]:
         stmt = (
             select(RepositorySnapshot)
@@ -107,8 +113,11 @@ class SnapshotRepository(ScopedRepository):
                 Source.sync_cursor == RepositorySnapshot.commit_sha,
                 RepositorySnapshot.state == "ready",
             )
+            .order_by(Source.id)
             .limit(limit)
         )
+        if source_id is not None:
+            stmt = stmt.where(Source.id == source_id)
         return self._session.scalars(stmt).all()
 
     def retired_snapshot_ids(

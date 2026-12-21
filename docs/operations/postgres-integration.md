@@ -24,7 +24,7 @@ data remain in the ignored directory for diagnosis.
 
 An optional `--report PATH` saves sanitized server/runtime versions, test counts, exit status,
 elapsed time, and shutdown outcome. The committed
-[Windows PostgreSQL 18.2 result](results/2026-12-21-postgres-integration.json) records 21 passing
+[Windows PostgreSQL 18.2 result](results/2026-12-21-answer-tools-postgres.json) records 22 passing
 checks with zero skips, failures, or errors. This is a correctness run, not a load benchmark.
 
 ## Use an existing disposable test database
@@ -49,10 +49,11 @@ and revision/lease backfills. Alembic metadata comparison detects model/schema d
 
 ## Coverage
 
-The seven PostgreSQL-specific checks verify:
+The eight PostgreSQL-specific checks verify:
 
 - Real migrations, backfill preservation, and model/schema agreement.
 - Enforced foreign keys.
+- Snapshot/document/chunk/index publication in FK order and durable revision-aware answer assessments.
 - Atomic document/chunk/outbox visibility across separate database connections.
 - `SKIP LOCKED` cleanup ownership without blocking another worker's available job.
 - Revision locks that block content updates while allowing foreign-key inserts.

@@ -14,6 +14,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from ai.code_search_types import CodeSearchResult
+from ai.developer_search_types import DeveloperSearchPage
 from ai.reference_types import ReferenceSearchResult
 from ai.types import SourceExcerpt, SymbolSearchResult
 
@@ -32,6 +33,8 @@ def main(argv: list[str] | None = None) -> int:
     refs.add_argument("--path", required=True)
     refs.add_argument("--source-id", type=uuid.UUID, required=True)
     refs.add_argument("--module-root", default="")
+    refs.add_argument("--follow-reexports", action="store_true")
+    refs.add_argument("--max-hops", type=int, default=3)
     search = commands.add_parser("search-code")
     search.add_argument("query")
     search.add_argument("--source-id", type=uuid.UUID)
@@ -39,6 +42,16 @@ def main(argv: list[str] | None = None) -> int:
     paths.add_argument("--path")
     paths.add_argument("--path-prefix")
     search.add_argument("--top-k", type=int, default=5)
+    indexed = commands.add_parser("search-index")
+    indexed.add_argument("query")
+    indexed.add_argument("--source-id", type=uuid.UUID)
+    indexed_paths = indexed.add_mutually_exclusive_group()
+    indexed_paths.add_argument("--path")
+    indexed_paths.add_argument("--path-prefix")
+    indexed.add_argument("--top-k", type=int, default=5)
+    indexed.add_argument("--kind", choices=("text", "symbol"), default="text")
+    indexed.add_argument("--language", choices=("python", "all"), default="python")
+    indexed.add_argument("--cursor")
     source = commands.add_parser("get-source")
     source.add_argument("chunk_id", type=uuid.UUID)
     args = parser.parse_args(argv)
@@ -56,14 +69,21 @@ def main(argv: list[str] | None = None) -> int:
             "path": args.path,
             "source_id": str(args.source_id),
             "module_root": args.module_root,
+            "follow_reexports": str(args.follow_reexports).lower(),
+            "max_hops": str(args.max_hops),
         }
-    elif args.command == "search-code":
-        route = f"/knowledge-bases/{args.kb_id}/code-search"
+    elif args.command in {"search-code", "search-index"}:
+        endpoint = "code-search" if args.command == "search-code" else "developer-search"
+        route = f"/knowledge-bases/{args.kb_id}/{endpoint}"
         params = {"query": args.query, "top_k": str(args.top_k)}
         for key in ("source_id", "path", "path_prefix"):
             value = getattr(args, key)
             if value is not None:
                 params[key] = str(value)
+        if args.command == "search-index":
+            params.update(kind=args.kind, language=args.language)
+            if args.cursor is not None:
+                params["cursor"] = args.cursor
     else:
         route = f"/knowledge-bases/{args.kb_id}/sources/chunks/{args.chunk_id}"
         params = {}
@@ -80,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
             "find-symbol": SymbolSearchResult,
             "find-references": ReferenceSearchResult,
             "search-code": CodeSearchResult,
+            "search-index": DeveloperSearchPage,
             "get-source": SourceExcerpt,
         }
         model = models[args.command]

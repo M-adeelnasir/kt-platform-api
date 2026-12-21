@@ -5,12 +5,16 @@ Ingest is enqueued to Celery (bursty/slow); ask is synchronous (retrieval + one 
 
 from __future__ import annotations
 
+import asyncio
+import threading
 import uuid
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from ai.code_search_types import CodeSearchRequest, CodeSearchResult
+from ai.developer_search_types import DeveloperSearchPage, DeveloperSearchRequest
 from ai.nli import VerificationError
 from ai.rag import answer_question
 from ai.reference_types import ReferenceSearchResult, ReferenceTarget
@@ -30,9 +34,11 @@ from app.schemas import (
     OnboardingViewOut,
     UnansweredQuestionOut,
 )
+from core.answer_history import AnswerHistoryPage, answer_history
 from core.code_discovery import SYMBOL_PATTERN, find_symbol
 from core.code_references import find_references
 from core.code_search import search_code
+from core.developer_search import DiscoveryCancelled, SearchCursorError, search_developer_index
 from core.provenance import ProvenanceError, verified_sources
 from data.repositories import (
     EmployeeRepository,
@@ -137,6 +143,93 @@ def ask(
         ) from exc
 
 
+@router.get("/{kb_id}/answers", response_model=AnswerHistoryPage)
+def list_answer_history(
+    kb_id: uuid.UUID,
+    before: uuid.UUID | None = Query(default=None),
+    limit: int = Query(default=20, ge=1, le=50),
+    ctx: RequestContext = Depends(get_request_context),
+    session: Session = Depends(db_session),
+) -> AnswerHistoryPage:
+    _require_kb(session, ctx, kb_id)
+    try:
+        return answer_history(
+            session, workspace_id=ctx.workspace_id, kb_id=kb_id, before=before, limit=limit
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Answer cursor not found") from exc
+
+
+def _developer_search_request(
+    query: str = Query(min_length=1, max_length=256),
+    source_id: uuid.UUID | None = Query(default=None),
+    path: str | None = Query(default=None, max_length=384),
+    path_prefix: str | None = Query(default=None, max_length=384),
+    top_k: int = Query(default=5, ge=1, le=10),
+    kind: Literal["text", "symbol"] = Query(default="text"),
+    language: Literal["python", "all"] = Query(default="python"),
+    cursor: str | None = Query(default=None, max_length=1024),
+) -> DeveloperSearchRequest:
+    try:
+        return DeveloperSearchRequest(
+            query=query,
+            source_id=source_id,
+            path=path,
+            path_prefix=path_prefix,
+            top_k=top_k,
+            kind=kind,
+            language=language,
+            cursor=cursor,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid developer search request") from exc
+
+
+@router.get("/{kb_id}/developer-search", response_model=DeveloperSearchPage)
+async def lookup_developer_index(
+    kb_id: uuid.UUID,
+    request: Request,
+    search: DeveloperSearchRequest = Depends(_developer_search_request),
+    ctx: RequestContext = Depends(get_request_context),
+    session: Session = Depends(db_session),
+) -> DeveloperSearchPage:
+    _require_kb(session, ctx, kb_id)
+    cancelled = threading.Event()
+    task = asyncio.create_task(
+        asyncio.to_thread(
+            search_developer_index,
+            session,
+            workspace_id=ctx.workspace_id,
+            knowledge_base_id=kb_id,
+            search=search,
+            cancelled=cancelled.is_set,
+        )
+    )
+    try:
+        while not task.done():
+            await asyncio.wait({task}, timeout=0.05)
+            if not task.done() and await request.is_disconnected():
+                cancelled.set()
+        return await task
+    except DiscoveryCancelled as exc:
+        raise HTTPException(status_code=499, detail="Developer search cancelled") from exc
+    except SearchCursorError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid developer search request") from exc
+    except (RetrievalCapacityError, ProvenanceError) as exc:
+        raise HTTPException(
+            status_code=503, detail="Developer index unavailable; check or rebuild source"
+        ) from exc
+    finally:
+        cancelled.set()
+        if not task.done():
+            try:
+                await asyncio.shield(task)
+            except DiscoveryCancelled:
+                pass
+
+
 @router.get("/{kb_id}/code-search", response_model=CodeSearchResult)
 def lookup_code(
     kb_id: uuid.UUID,
@@ -205,6 +298,8 @@ def lookup_references(
     path: str = Query(min_length=1, max_length=384),
     source_id: uuid.UUID = Query(),
     module_root: str = Query(default="", max_length=384),
+    follow_reexports: bool = Query(default=False),
+    max_hops: int = Query(default=3, ge=1, le=4),
     ctx: RequestContext = Depends(get_request_context),
     session: Session = Depends(db_session),
 ) -> ReferenceSearchResult:
@@ -215,7 +310,12 @@ def lookup_references(
             workspace_id=ctx.workspace_id,
             knowledge_base_id=kb_id,
             target=ReferenceTarget(
-                name=name, path=path, source_id=source_id, module_root=module_root
+                name=name,
+                path=path,
+                source_id=source_id,
+                module_root=module_root,
+                follow_reexports=follow_reexports,
+                max_hops=max_hops,
             ),
         )
     except ValueError as exc:

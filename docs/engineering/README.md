@@ -287,9 +287,9 @@ inventing a universal target or summing unrelated metrics into a single winner s
   tests without AI services. Both hosted jobs pass for `87a142f` in
   [run 50670290359](https://github.com/M-adeelnasir/kt-platform-api/actions/runs/50670290359).
   Branch protection remains pending.
-- [ ] Complete persistent/multi-file symbol and reference discovery, pagination/cancel,
-  MCP/IDE/agent integration, bounded workflow orchestration, real auth/service/load gates,
-  and independent learning/label review. These slices do not complete milestones 9–12.
+- [ ] Complete broader binding/instance analysis, a real IDE/agent evaluation,
+  auth/service/load gates, and independent learning/label review. Implemented tools and
+  bounded workflows do not by themselves close milestones 9–12.
 
 - [x] Expose versioned, typed, read-only MCP symbol/source tools and a bounded investigation
   through the pinned official SDK; keep operator-selected API/KB scope outside tool inputs.
@@ -303,7 +303,7 @@ inventing a universal target or summing unrelated metrics into a single winner s
 - [x] Record an actual Git/Nomic/API/SDK smoke: two-call success, four cumulative calls
   after resume, and three calls with one deliberately transient failure. Direct-call and
   workflow timings are single order-dependent observations, not a quality/load comparison.
-- [ ] Complete cross-file imports/references and code search, a real LLM/IDE agent demo,
+- [ ] Complete a real LLM/IDE agent demo,
   task-quality evaluation against direct calls, workflow teach-back, and deployment gates.
 
 - [x] Add one-source current-snapshot Python import/alias associations and candidate name
@@ -318,8 +318,8 @@ inventing a universal target or summing unrelated metrics into a single winner s
   its import/use in `evals/harness.py`. See [Lesson 15](15-python-import-reference-discovery.md),
   [ADR 0012](decisions/0012-python-import-reference-candidates.md), and the
   [reference report](results/2026-12-20-python-references-smoke.json).
-- [ ] Complete persistent scope-aware indexing, re-export/instance/multi-hop analysis,
-  independent reference labels/recall, code search, an actual IDE/LLM agent evaluation,
+- [ ] Complete deeper binding/instance analysis,
+  independent reference labels/recall, an actual IDE/LLM agent evaluation,
   service/auth/deadline/load gates, and the reference teach-back.
 
 - [x] Add current indexed-Python BM25 search using the existing identifier tokenizer,
@@ -335,8 +335,8 @@ inventing a universal target or summing unrelated metrics into a single winner s
   and path-filter checks. See [Lesson 16](16-bounded-code-search.md),
   [ADR 0013](decisions/0013-bounded-lexical-code-search.md), and the
   [search report](results/2026-12-20-code-search-smoke.json).
-- [ ] Complete independent code-search quality labels/comparisons, persistent indexing,
-  pagination, other languages/history, a real agent/IDE demo, teach-back, and service gates.
+- [ ] Complete independent code-search quality labels/comparisons, semantic support for
+  other languages/history, a real agent/IDE demo, teach-back, and service gates.
 
 - [x] Build an optional, offline-only Faiss experiment adapter and a committed, validated
   FP32 Nomic bundle: 79 passages, 24 development queries, pinned source/dataset/model identities.
@@ -362,8 +362,24 @@ inventing a universal target or summing unrelated metrics into a single winner s
 - [x] Verify these lifecycle paths on real PostgreSQL, with separate connections for MVCC,
   revision/source locks, overlapping sync ownership, and nonblocking cleanup claims.
 
-Next implementation: deployment service budgets, load/deadline checks, and external-provider
-readiness, continuing the source-consistency and operational gates. Independent
+- [x] Add full-answer development capture, raw generation diagnostics, run/answer-bound review
+  packets, complete claim/citation review validation, support/coverage/abstention metrics,
+  bounded evaluation generation, and repeated-failure stopping without fake abstentions.
+- [x] Persist returned answer contracts, verification policy/model metadata, and source
+  revisions; expose scoped paginated history with stale/unknown revision indicators.
+- [x] Publish immutable token/definition/import artifacts with repository snapshots; add
+  paged revision-bound search, literal path/language filters, exact symbol mode, API/CLI/MCP
+  parity, cooperative cancellation, scoped backfill, and conservative bounded re-export chains.
+- [x] Exercise PostgreSQL snapshot publication and durable assessments; fix parent/child
+  insert ordering that isolated SQLite storage had not enforced.
+- [ ] Complete a healthy full local-model answer run and independent answer/evidence review;
+  dataset expansion, instance-level language intelligence, and agent/IDE task evaluation remain open.
+
+Current priority: finish answer-quality evidence review and developer-tool acceptance, then
+integrate the frontend using the [answer history](../operations/answer-quality.md) and
+[persistent discovery](../operations/developer-tooling.md) contracts. Deployment service
+budgets, load/deadline checks, external identity, and other remaining work are deferred per
+the current product scope. Independent
 claim labels and full-answer evaluation stay open. AST promotion stays gated on a separately measured
 context/selection improvement; source provenance alone is not entailment. The
 [quantization lesson](18-vector-quantization.md),

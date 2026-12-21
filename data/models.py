@@ -316,6 +316,22 @@ class QaQuery(Base, TimestampMixin):
     answer: Mapped[str | None] = mapped_column(Text, nullable=True)
     citations_json: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, default=list)
     abstained: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    content_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    assessment_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+
+
+class DeveloperIndex(Base, TimestampMixin):
+    """Immutable search/statics artifact published with one repository snapshot."""
+
+    __tablename__ = "developer_indexes"
+    snapshot_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("repository_snapshots.id", ondelete="CASCADE"), primary_key=True
+    )
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
 
 
 class AuditLog(Base, TimestampMixin):

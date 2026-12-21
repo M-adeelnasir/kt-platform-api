@@ -5,8 +5,11 @@ from __future__ import annotations
 import uuid
 from collections import defaultdict
 
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from ai.developer_index import DeveloperArtifact
+from ai.import_graph import reexport_candidates
 from ai.python_references import ReferencesCapacityError, module_name, syntax_references
 from ai.reference_types import PythonReference, ReferenceSearchResult, ReferenceTarget
 from ai.retrieval import RetrievalCapacityError
@@ -14,8 +17,10 @@ from ai.source_facts import MAX_SOURCE_BYTES, SourceFactsUnavailable
 from ai.telemetry import count, traced
 from ai.types import SourceExcerpt
 from core.code_discovery import find_symbol
+from core.developer_index import artifact_hash
 from core.provenance import ProvenanceError, verified_sources
 from core.repository_snapshot import valid_path
+from data.developer_indexes import DeveloperIndexRepository
 from data.repositories import ChunkRepository
 
 
@@ -76,6 +81,38 @@ def find_references(
     for chunk, document, _ in rows:
         evidence[document.id].append(sources[chunk.id])
     modules: dict[str, uuid.UUID] = {}
+    candidates: list[tuple[str, str, list[str]]] = [(target_module, target.name, [])]
+    if target.follow_reexports:
+        artifacts = DeveloperIndexRepository(session, workspace_id).active(
+            knowledge_base_id, target.source_id
+        )
+        if len(artifacts) != 1:
+            raise RetrievalCapacityError("persistent reference graph missing; rebuild source")
+        stored = artifacts[0]
+        if artifact_hash(stored.payload_json) != stored.payload_sha256:
+            raise ProvenanceError("reference graph digest mismatch")
+        try:
+            artifact = DeveloperArtifact.model_validate(stored.payload_json)
+        except ValidationError as exc:
+            raise ProvenanceError("invalid persistent import graph") from exc
+        if (
+            artifact.commit != definition.source.commit
+            or artifact.source_id != target.source_id
+            or artifact.workspace_id != workspace_id
+            or artifact.snapshot_id != stored.snapshot_id
+            or artifact.repository_key != definition.source.repository_key
+        ):
+            raise ProvenanceError("reference graph is not at the target revision")
+        try:
+            candidates = reexport_candidates(
+                artifact.imports,
+                target_module=target_module,
+                name=target.name,
+                module_root=target.module_root,
+                max_hops=target.max_hops,
+            )
+        except SourceFactsUnavailable as exc:
+            raise RetrievalCapacityError("reference graph traversal budget exceeded") from exc
     for document in documents.values():
         module = module_name(document.repository_path or "", target.module_root)
         if module is not None:
@@ -89,20 +126,25 @@ def find_references(
             result.skipped_files.append(path)
             continue
         try:
-            references = syntax_references(
-                text,
-                path=path,
-                module=module,
-                target_module=target_module,
-                name=target.name,
-            )
+            references_with_chains = [
+                (r, chain)
+                for candidate_module, name, chain in candidates
+                for r in syntax_references(
+                    text, path=path, module=module, target_module=candidate_module, name=name
+                )
+            ]
         except ReferencesCapacityError as exc:
             raise RetrievalCapacityError("reference parser/result budget exceeded") from exc
         except SourceFactsUnavailable:
             result.skipped_files.append(path)
             continue
         result.files_checked += 1
-        for reference in references:
+        seen_spans = set()
+        for reference, chain in references_with_chains:
+            identity = (reference.start, reference.end, reference.kind)
+            if identity in seen_spans:
+                continue
+            seen_spans.add(identity)
             backing = next(
                 (
                     s
@@ -130,10 +172,15 @@ def find_references(
                 PythonReference(
                     kind=reference.kind,
                     association="import_syntax" if reference.kind == "import" else "candidate_only",
-                    reason=reference.reason,
+                    reason="reexport_associated_load"
+                    if chain
+                    and reference.kind == "load"
+                    and reference.reason == "import_associated_load"
+                    else reference.reason,
                     spelling=reference.spelling,
                     chunk_id=uuid.UUID(backing.chunk_id),
                     source=ref,
+                    via_modules=chain,
                 )
             )
             if len(result.matches) > 64:

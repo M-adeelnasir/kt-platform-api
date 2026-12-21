@@ -79,7 +79,10 @@ the new model has the same vector dimension.
 - **Source provenance:** immutable repository snapshots and exact commit/blob/path/line
   references, with current and historical source lookup.
 - **Developer tools:** read-only code search, Python symbol/reference discovery, CLI/MCP
-  interfaces, and bounded resumable investigations.
+  interfaces, and bounded resumable investigations. [Persistent developer indexes](docs/operations/developer-tooling.md)
+  add paginated text/definition search and opt-in bounded re-export traversal.
+- **Answer quality:** [durable assessments and revision-aware history](docs/operations/answer-quality.md),
+  plus full-answer capture/review tools with explicit citation-support and abstention metrics.
 - **Fresh generated content:** source revisions invalidate older summaries and fence
   in-flight answer/synthesis publication when the underlying material changes.
 - **Validation:** [architecture decisions](docs/engineering/decisions),

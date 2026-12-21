@@ -126,3 +126,4 @@ class GroundedAnswer(BaseModel):
     abstained: bool = False
     claims: list[SupportedClaim] = Field(default_factory=list)
     verification: AnswerVerification | None = None
+    query_id: str | None = None

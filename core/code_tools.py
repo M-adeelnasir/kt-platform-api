@@ -10,6 +10,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
 from ai.code_search_types import CodeSearchRequest, CodeSearchResult
+from ai.developer_search_types import DeveloperSearchPage, DeveloperSearchRequest
 from ai.reference_types import ReferenceSearchResult, ReferenceTarget
 from ai.telemetry import async_traced
 from ai.types import SourceExcerpt, SymbolSearchResult
@@ -169,6 +170,8 @@ class ReadOnlyCodeTools:
                 "path": target.path,
                 "source_id": str(target.source_id),
                 "module_root": target.module_root,
+                "follow_reexports": str(target.follow_reexports).lower(),
+                "max_hops": str(target.max_hops),
             },
         )
         if result.target != target or (
@@ -197,6 +200,20 @@ class ReadOnlyCodeTools:
         result = await self._read(
             f"/knowledge-bases/{self.binding.knowledge_base_id}/code-search",
             CodeSearchResult,
+            params,
+        )
+        if result.request != search:
+            raise ToolFailure("invalid_response")
+        return result
+
+    @async_traced("tool_search_developer_index")
+    async def search_developer_index(self, search: DeveloperSearchRequest) -> DeveloperSearchPage:
+        params = {
+            key: str(value) for key, value in search.model_dump().items() if value is not None
+        }
+        result = await self._read(
+            f"/knowledge-bases/{self.binding.knowledge_base_id}/developer-search",
+            DeveloperSearchPage,
             params,
         )
         if result.request != search:

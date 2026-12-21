@@ -54,7 +54,9 @@ def postgres_database(request: pytest.FixtureRequest) -> Iterator[Engine]:
             config.attributes["connection"] = connection
             command.upgrade(config, "c2d3e4f5a6b7")
             # Seed the old schema, then verify upgrade/backfill preservation.
-            ids = {key: uuid.uuid4() for key in ("workspace", "kb", "source", "document", "item")}
+            ids = {
+                key: uuid.uuid4() for key in ("workspace", "kb", "source", "document", "item", "qa")
+            }
             connection.execute(
                 text(
                     "INSERT INTO workspaces(id,name,pinecone_namespace) "
@@ -92,7 +94,20 @@ def postgres_database(request: pytest.FixtureRequest) -> Iterator[Engine]:
                 ),
                 ids,
             )
+            # Old answers acquire no invented verification or revision identity.
+            connection.execute(
+                text(
+                    "INSERT INTO qa_queries(id,workspace_id,knowledge_base_id,question,"
+                    "answer,citations_json,abstained) VALUES (:qa,:workspace,:kb,"
+                    "'legacy question','legacy answer','[]',false)"
+                ),
+                ids,
+            )
             command.upgrade(config, "head")
+            assert connection.execute(
+                text("SELECT assessment_json,content_revision,answer FROM qa_queries WHERE id=:qa"),
+                ids,
+            ).one() == (None, None, "legacy answer")
             assert connection.execute(
                 text("SELECT ingestion_revision,deleted_at,text FROM documents WHERE id=:document"),
                 ids,

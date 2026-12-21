@@ -19,6 +19,7 @@ from ai.embedder import Embedder
 from ai.embedding_cache import EmbeddingScope
 from ai.providers import document_service
 from ai.telemetry import count, stage, traced
+from core.developer_index import build_developer_index
 from core.repository_snapshot import SnapshotError, SnapshotManifest, text_hash
 from data.models import Chunk, Document, RepositorySnapshot, Workspace
 from data.repositories import KnowledgeBaseRepository
@@ -248,6 +249,7 @@ def publish_snapshot(
                 "token_count",
             ),
         )
+        build_developer_index(session, snapshot, documents, chunks, chunking_policy=manifest.policy)
         service = document_service(embedder)
         for offset in range(0, len(chunks), 32):
             batch = chunks[offset : offset + 32]

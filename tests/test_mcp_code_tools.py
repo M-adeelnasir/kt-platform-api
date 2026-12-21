@@ -44,6 +44,7 @@ async def test_official_protocol_discovery_structured_result_and_bound_scope() -
                 "kt_investigate_symbol_v1",
                 "kt_find_references_v1",
                 "kt_search_code_v1",
+                "kt_search_developer_index_v1",
             }
             assert all(t.annotations and t.annotations.read_only_hint for t in listed.tools)
             result = await client.call_tool("kt_find_symbol_v1", {"name": "target"})
@@ -104,7 +105,7 @@ async def test_real_stdio_protocol_discovery_in_a_subprocess() -> None:
     )
     async with asyncio.timeout(15), mcp.Client(params) as client:
         listed = await client.list_tools()
-        assert len(listed.tools) == 5
+        assert len(listed.tools) == 6
         assert all(t.output_schema is not None for t in listed.tools)
 
 

@@ -85,7 +85,7 @@ def publish(env: Environment, value: str = "old content") -> None:
 def test_real_migration_chain_matches_current_models(postgres_database: Engine) -> None:
     with postgres_database.connect() as connection:
         assert str(connection.scalar(text("SELECT current_schema()"))).startswith("kt_it_")
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "d3e4f5a6b7c8"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "e4f5a6b7c8d9"
         assert "vector_cleanup_jobs" in inspect(connection).get_table_names()
         assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
 
@@ -98,6 +98,59 @@ def test_postgres_foreign_keys_are_enforced(pg_env: Environment) -> None:
         with pytest.raises(IntegrityError):
             session.flush()
         session.rollback()
+
+
+def test_real_snapshot_index_publication_and_answer_assessment(pg_env: Environment) -> None:
+    from ai.developer_search_types import DeveloperSearchRequest
+    from ai.rag import _log
+    from ai.types import GroundedAnswer
+    from core.answer_history import answer_history
+    from core.developer_search import search_developer_index
+    from core.repository_ingest import publish_snapshot
+    from data.models import DeveloperIndex
+    from tests.test_repository_publication import manifest
+
+    source_id = uuid.uuid4()
+    with pg_env.sessions.begin() as session:
+        session.add(
+            Source(
+                id=source_id,
+                workspace_id=pg_env.workspace,
+                knowledge_base_id=pg_env.kb,
+                type="repository_snapshot",
+            )
+        )
+    with pg_env.sessions() as session:
+        workspace = session.get(Workspace, pg_env.workspace)
+        assert workspace is not None
+        published = publish_snapshot(
+            session,
+            workspace=workspace,
+            knowledge_base_id=pg_env.kb,
+            source_id=source_id,
+            manifest=manifest("a", {"src/a.py": "def needle(): return 1\n"}),
+            embedder=pg_env.embedder,
+            store=pg_env.store,
+            embedding_profile="pg-test-2",
+        )
+        assert session.get(DeveloperIndex, published.snapshot_id) is not None
+        result = search_developer_index(
+            session,
+            workspace_id=pg_env.workspace,
+            knowledge_base_id=pg_env.kb,
+            search=DeveloperSearchRequest(query="needle", kind="symbol"),
+        )
+        assert result.matches[0].definitions[0].symbol == "needle"
+        _log(
+            session,
+            workspace,
+            pg_env.kb,
+            "unknown",
+            GroundedAnswer(answer="Unknown", abstained=True),
+            1,
+        )
+        history = answer_history(session, workspace_id=pg_env.workspace, kb_id=pg_env.kb)
+        assert history.items[0].assessment is not None and history.items[0].is_current is True
 
 
 def test_refresh_is_atomic_to_other_database_connections(pg_env: Environment) -> None:
