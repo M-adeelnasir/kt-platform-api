@@ -21,6 +21,7 @@ from sqlalchemy.pool import StaticPool
 from ai.code_chunking import AST_POLICY, WORD_POLICY, ChunkPolicy
 from ai.embedding_cache import EmbeddingCache, EmbeddingIdentity
 from ai.rag import retrieve
+from ai.reference_types import ReferenceSearchResult
 from ai.types import LLMResult, SourceExcerpt, SourceFact
 from app.deps import RequestContext, db_session, get_request_context
 from app.main import create_app
@@ -1010,7 +1011,7 @@ def test_references_cross_files_keep_exact_revision_spans_and_scope(
     files = {
         "src/pkg/target.py": "def work(n=5):\n    return n\n",
         "src/pkg/use.py": "from .target import work as run\nlabel='café'; run()\n",
-        "src/pkg/broken.py": "def broken(:\n",
+        "src/pkg/broken.py": "def work(:\n",
         "outside.py": "from pkg.target import work\nwork()\n",
     }
     if policy == AST_POLICY:
@@ -1056,7 +1057,7 @@ def test_references_cross_files_keep_exact_revision_spans_and_scope(
     assert api.get(route, params=params).json()["status"] == "target_not_found"
 
 
-@pytest.mark.parametrize("failure", ["documents", "matches", "integrity", "modules"])
+@pytest.mark.parametrize("failure", ["documents", "integrity", "ruled_out_integrity", "modules"])
 def test_references_fail_explicitly_for_capacity_integrity_and_ambiguous_modules(
     environment: Environment,
     failure: str,
@@ -1067,17 +1068,18 @@ def test_references_fail_explicitly_for_capacity_integrity_and_ambiguous_modules
         "pkg/use.py": "from .target import work\nwork()\n",
     }
     if failure == "documents":
-        files.update({f"pkg/extra{i}.py": "x=1\n" for i in range(32)})
-    elif failure == "matches":
-        files["pkg/use.py"] += "work()\n" * 65
+        files.update({f"pkg/extra{i}.py": "work = 1\n" for i in range(127)})
+    elif failure == "ruled_out_integrity":
+        files["pkg/other.py"] = "x = 1\n"
     elif failure == "modules":
         files["pkg/target/__init__.py"] = "x=1\n"
     pub = publish(env, manifest("1", files, include=("pkg",)), store)
-    if failure == "integrity":
+    if failure.endswith("integrity"):
+        path = "pkg/use.py" if failure == "integrity" else "pkg/other.py"
         document = next(
             d
             for d in SnapshotRepository(env.session, env.workspace.id).documents(pub.snapshot_id)
-            if d.repository_path == "pkg/use.py"
+            if d.repository_path == path
         )
         document.text = (document.text or "") + "# tampered\n"
         env.session.commit()
@@ -1247,7 +1249,20 @@ def test_reference_repository_cannot_read_foreign_workspace(environment: Environ
     publish(env, manifest("1", {"src/a.py": "def work(): pass\n"}), store)
     foreign = uuid.uuid4()
     assert (
-        ChunkRepository(env.session, foreign).reference_candidates(env.kb.id, env.source.id) == []
+        ChunkRepository(env.session, foreign).reference_documents(
+            env.kb.id, env.source.id, limit=10
+        )
+        == []
+    )
+    documents = ChunkRepository(env.session, env.workspace.id).reference_documents(
+        env.kb.id, env.source.id, limit=10
+    )
+    assert len(documents) == 1
+    assert (
+        ChunkRepository(env.session, foreign).reference_candidates(
+            env.kb.id, env.source.id, [d[0] for d in documents], limit=10
+        )
+        == []
     )
     result = find_references(
         env.session,
@@ -1256,6 +1271,88 @@ def test_reference_repository_cannot_read_foreign_workspace(environment: Environ
         target=ReferenceTarget(name="work", path="src/a.py", source_id=env.source.id),
     )
     assert result.status == "target_not_found" and not result.matches
+
+
+def _find_work(env: Environment, **target: object) -> ReferenceSearchResult:
+    from ai.reference_types import ReferenceTarget
+    from core.code_references import find_references
+
+    return find_references(
+        env.session,
+        workspace_id=env.workspace.id,
+        knowledge_base_id=env.kb.id,
+        target=ReferenceTarget.model_validate(
+            {"name": "work", "path": "src/target.py", "source_id": env.source.id, **target}
+        ),
+    )
+
+
+def test_references_cover_a_source_far_larger_than_the_candidate_budget(
+    environment: Environment,
+) -> None:
+    env = environment
+    files = {f"src/other{i:03d}.py": f"value_{i} = {i}\n" for i in range(250)}
+    files["src/target.py"] = "def work(): pass\n"
+    files["src/zz_use.py"] = "from src.target import work\nwork()\n"
+    publish(env, manifest("1", files), FaultStore())
+    result = _find_work(env)
+    assert [m.source.path for m in result.matches] == ["src/zz_use.py"] * 2
+    assert (result.files_checked, result.files_ruled_out) == (2, 250)
+    assert result.matches_found == 2 and result.complete is False
+
+
+def test_references_report_a_cut_list_instead_of_failing(environment: Environment) -> None:
+    env = environment
+    files = {
+        "src/target.py": "def work(): pass\n",
+        "src/use.py": "from src.target import work\n" + "work()\n" * 100,
+    }
+    publish(env, manifest("1", files), FaultStore())
+    result = _find_work(env)
+    assert len(result.matches) == 64 and result.matches_found == 101
+
+
+def test_one_file_over_its_parse_budget_does_not_hide_other_references(
+    environment: Environment,
+) -> None:
+    env = environment
+    files = {
+        "src/target.py": "def work(): pass\n",
+        "src/huge.py": "from src.target import work\n" + "x = 1\n" * 3000,
+        "src/use.py": "from src.target import work\nwork()\n",
+    }
+    publish(env, manifest("1", files), FaultStore())
+    result = _find_work(env)
+    assert result.skipped_files == ["src/huge.py"]
+    assert {m.source.path for m in result.matches} == {"src/use.py"}
+
+
+def test_reexport_lookup_ignores_modules_that_only_share_an_importer(
+    environment: Environment,
+) -> None:
+    env = environment
+    files = {
+        "src/target.py": "def work(): pass\n",
+        "src/service.py": "from src.target import work\nwork()\n",
+        "src/client.py": "from src import service\nservice.start()\n",
+        "src/through.py": "from src.service import work\nwork()\n",
+    }
+    publish(env, manifest("1", files), FaultStore())
+    result = _find_work(env, follow_reexports=True)
+    assert {m.source.path for m in result.matches} == {"src/service.py", "src/through.py"}
+    assert result.files_ruled_out == 1
+
+
+def test_only_modules_involved_in_the_lookup_must_be_unambiguous(environment: Environment) -> None:
+    env = environment
+    files = {
+        "src/target.py": "def work(): pass\n",
+        "src/use.py": "from src.target import work\nwork()\n",
+        "src/twin.py": "x = 1\n",
+        "src/twin/__init__.py": "x = 1\n",
+    }
+    publish(env, manifest("1", files), FaultStore())
+    assert _find_work(env).matches_found == 2
 
 
 @pytest.mark.parametrize("policy", [WORD_POLICY, AST_POLICY])

@@ -75,8 +75,30 @@ uv run --no-sync python -m scripts.code_discovery --kb-id KB-UUID find-reference
 
 Traversal is cycle-safe, limited to 128 module/name candidates, and skips shadowed, star,
 conditional, or dynamic exports. It does not resolve instance dispatch, runtime imports,
-monkey-patching, arbitrary binding/control flow, or code behavior. Existing reference scan/
-result limits still apply; this search is deliberately bounded and incomplete.
+monkey-patching, arbitrary binding/control flow, or code behavior.
+
+### Reference lookup limits
+
+The lookup screens every indexed Python file in the source (at most 1,000) for the symbol or its
+module name, then verifies and parses only the files that mention one. The scan compares whole
+identifiers after NFKC normalization, and each screened file must still match its recorded
+SHA-256, so altered text fails with 503 instead of hiding a reference. A re-exported name needs
+the name itself: importing a module that merely also imports the target is not reported.
+
+| Response field | Meaning |
+| --- | --- |
+| `files_checked` | Files that mention the target and were parsed (at most 128) |
+| `files_ruled_out` | Files that mention neither name |
+| `skipped_files` | Files that mention the target but are unparseable, over a per-file budget, or outside `module_root` |
+| `matches_found` | Matches in checked files that have verified source evidence |
+| `matches` | The first 64 of those, in path order; fewer if the 64 KiB response limit is reached |
+
+When `matches_found` is larger than the number of `matches`, the list was cut. Show that to users.
+More than 128 mentioning files, 2,048 of their chunks, or 2 MiB of their text still returns 503,
+as does an ambiguous path for the target module or one of its re-exporting modules.
+
+`files_ruled_out` and `matches_found` are additions to `kt-python-references-v1`. The bundled client
+and MCP server reject unknown fields, so upgrade them together with the API.
 
 ## Backfill existing snapshots
 

@@ -9,6 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ai.types import SourceFact, SourceReference
 
+MAX_REFERENCE_FILES = 128
+MAX_REFERENCE_MATCHES = 64
+
 ReferenceKind = Literal["import", "load"]
 ReferenceReason = Literal[
     "direct_import",
@@ -62,10 +65,15 @@ class ReferenceSearchResult(BaseModel):
     definition: SourceFact | None = None
     status: Literal["ok", "target_not_found"]
     complete: Literal[False] = False
-    files_checked: int = Field(default=0, ge=0, le=32)
-    skipped_files: list[str] = Field(default_factory=list, max_length=32)
+    # Parsed in full. Ruled-out files name neither the symbol nor its module, so they cannot
+    # hold an association this syntax search recognizes.
+    files_checked: int = Field(default=0, ge=0, le=MAX_REFERENCE_FILES)
+    files_ruled_out: int = Field(default=0, ge=0)
+    skipped_files: list[str] = Field(default_factory=list, max_length=MAX_REFERENCE_FILES)
     uncovered_spans: int = Field(default=0, ge=0)
-    matches: list[PythonReference] = Field(default_factory=list, max_length=64)
+    # Covered matches found in checked files. More than len(matches) means the list was cut.
+    matches_found: int = Field(default=0, ge=0)
+    matches: list[PythonReference] = Field(default_factory=list, max_length=MAX_REFERENCE_MATCHES)
 
     @model_validator(mode="after")
     def check_definition(self) -> ReferenceSearchResult:
@@ -73,4 +81,6 @@ class ReferenceSearchResult(BaseModel):
             raise ValueError("reference result status requires a matching definition")
         if self.definition is None and (self.matches or self.files_checked or self.skipped_files):
             raise ValueError("missing target cannot have reference evidence")
+        if self.matches_found < len(self.matches):
+            raise ValueError("reference count is smaller than the returned matches")
         return self

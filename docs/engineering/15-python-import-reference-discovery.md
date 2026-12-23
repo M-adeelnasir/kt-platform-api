@@ -72,6 +72,9 @@ uv sync --extra verification --extra rerank --extra agents
 uv run --no-sync python -m scripts.code_discovery --kb-id YOUR-KB-UUID find-references work --path src/pkg/target.py --source-id YOUR-SOURCE-UUID --module-root src
 ```
 
+> These are the original limits. [Developer tooling](../operations/developer-tooling.md#reference-lookup-limits)
+> describes the current ones.
+
 The engine admits at most 32 nonempty Python documents, 256 chunks, 512 KiB of total source,
 200,000 UTF-8 bytes and 10,000 AST nodes per file, 64 matches, 1,024 characters per import/
 load span, and 64 KiB of result JSON. Capacity overflow returns 503 rather than silently
