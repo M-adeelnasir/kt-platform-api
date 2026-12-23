@@ -1,4 +1,4 @@
-# Lesson 3 — A source-grounded developer benchmark
+# A source-grounded developer benchmark
 
 Milestone 1, second implementation slice. Updated: 2026-12-13.
 
@@ -108,12 +108,7 @@ Validation: **91 tests passed; Ruff passed; mypy passed for 82 source files**. T
 invalid paths/grades/ranges, answerability, group and passage leakage, word-window parity, exact
 containment, default split selection, offline behavior, and complete JSON report export.
 
-## Our next learning step
-
-Open the development review at `kt-009` (transactions) or `kt-017` (source polling). Identify which
-spans are needed for a complete answer and why finding one relevant file is insufficient. Then
-inspect a missed or partly covered baseline question and decide whether the problem is candidate
-retrieval, chunk boundaries, or incomplete labels.
+## Growing the dataset
 
 Review labels before tuning. Then shortlist embedding/reranking candidates against domain tasks
 and deployment constraints, and compare them on development data. Grow toward 100–150 reviewed

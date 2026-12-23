@@ -24,5 +24,5 @@ vectors, not embedding-model weight quantization or a production storage migrati
 Larger representative/independently judged workloads, real peak RSS and service load,
 provider compatibility, concurrent update/delete/filter checks, budget targets, and rollback
 remain required before adoption. Tests and reproducible offline inputs accompany both
-lessons; all 474 tests, Ruff, mypy (156 files), and lock consistency pass locally.
-See [Lesson 18](../18-vector-quantization.md) for commands, tables, and teach-back.
+documents; all 474 tests, Ruff, mypy (156 files), and lock consistency pass locally.
+See [quantization study](../18-vector-quantization.md) for commands and tables.

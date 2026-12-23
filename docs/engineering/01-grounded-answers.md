@@ -1,4 +1,4 @@
-# Lesson 1 — The grounded-answer boundary
+# The grounded-answer boundary
 
 Milestone 0. Focus: engineering tradeoffs, failure behavior, and the limits of validation.
 
@@ -86,21 +86,4 @@ Validation recorded on 2026-12-08: repository-wide Ruff passed, mypy passed for 
 and the full pytest suite passed all 35 cases (27 new grounding cases plus 8 prior cases). Pytest
 reported one dependency deprecation warning from the FastAPI/Starlette test client. No live
 Ollama, Postgres, Pinecone, or retrieval benchmark was run for this milestone. The implementation
-gate has passed; the teach-back gate below remains open.
-
-## Teach-back and review exercise
-
-Before marking your learning complete, explain these without reading the implementation:
-
-1. Why doesn't JSON mode guarantee an application-valid answer?
-2. Why should `[1, 99]` fail when only two passages exist, rather than silently dropping `99`?
-3. What product risk remains when a false claim cites a valid passage?
-4. Why does a document in Adeel's account not establish that Adeel authored it?
-5. When would a repair request be worth its latency, and how would you measure that?
-
-Then inspect the existing ordinary and hard golden questions. Identify one attribution example,
-one potential stale-evidence example, and one unanswerable case we should add to the developer
-dataset. Write the expected evidence and failure behavior before changing any code.
-
-Next: specify Recall@k, MRR@k, and graded nDCG@k using a tiny ranked list; agree on duplicate,
-unjudged, and unanswerable policies; then implement and test the metric functions.
+gate has passed.

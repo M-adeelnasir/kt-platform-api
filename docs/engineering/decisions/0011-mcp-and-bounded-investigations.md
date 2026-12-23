@@ -55,4 +55,4 @@ establish runtime behavior, exhaustive lookup, or semantic answer support.
 Retain the simpler direct tools for callers that do not need orchestration. Before broadening
 the workflow, evaluate cross-file questions, code search/references, and a real agent/IDE
 demo with task success, failures, budgets, and comparison against direct calls. See
-[Lesson 14](../14-mcp-and-resumable-investigations.md) for reproduction and teach-back.
+[MCP and investigations](../14-mcp-and-resumable-investigations.md) for reproduction.

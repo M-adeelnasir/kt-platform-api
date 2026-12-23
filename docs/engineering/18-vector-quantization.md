@@ -1,11 +1,11 @@
-# Lesson 18 — Vector precision, quantization loss, and reranking memory
+# Vector precision, quantization loss, and reranking memory
 
 Implemented and measured: 2026-12-21. First vector-compression study for milestone 8.
 
 We can now compare vector encodings on identical frozen inputs, measure index size and
 reconstruction error, and separate quantization loss from approximate graph traversal.
 Embedding-model weight quantization is a different question: every variant here uses the
-same Nomic output vectors from [Lesson 17](17-ann-recall-and-hnsw.md).
+same Nomic output vectors from [ANN study](17-ann-recall-and-hnsw.md).
 
 ## Controlled comparison
 
@@ -26,7 +26,7 @@ This study does not implement product quantization, binary encoding, or model co
 
 The paired [quantization report](results/2026-12-21-quantization-study.json) uses the same
 79 KT passages/24 development queries and 8,192-vector/128-query synthetic workload as
-Lesson 17. Timing/thread/seed/repetition/identity controls are identical. Its exact baseline
+the ANN study document. Timing/thread/seed/repetition/identity controls are identical. Its exact baseline
 is measured again within this study; compare timings within one report rather than treating
 separate runs as an isolated speedup experiment.
 
@@ -78,7 +78,7 @@ uv run --no-sync python -m evals.index_study --lesson quantization --output-dir 
 uv run --no-sync python -m evals.index_study --output-dir docs/engineering/results
 ```
 
-The second command runs this lesson alone; the third runs both paired studies using the
+The second command runs this study alone; the third runs both paired studies using the
 committed development-only bundle, offline. Reports retain raw samples, rankings, input/
 implementation identities, native pool settings, size/error diagnostics, and execution order.
 No generated answer, production vector/DB write, held-out query evaluation, or application
@@ -90,17 +90,12 @@ input mutation, resource bounds, and native thread restoration. A full-candidate
 test establishes exact recovery when every candidate is available; it does not assert
 that 4k always suffices. Offline report generation and changed-input refusal are tested.
 
-## Teach-back and decision
-
-Explain which comparison isolates compression and which adds graph loss. Compute total
-counted bytes for the KT SQ8-rerank row before claiming a saving. Describe why a small
-component RMSE need not preserve top-k membership, and why full-candidate recovery says
-less about a restricted candidate pool. Distinguish quantized vectors from model weights.
+## Decision
 
 Keep production providers and precision unchanged. Promotion needs larger representative
 corpora, independent quality labels, target recall/latency/resource budgets, supported
 provider controls, concurrency/freshness/delete/filter tests, real RSS/load measurements,
-and rollback evaluation. Adeel's teach-back remains a separate learning gate. See
+and rollback evaluation. See
 [ADR 0015](decisions/0015-vector-quantization-study.md).
 
 Primary reading: [Faiss index encodings and tradeoffs](https://github.com/facebookresearch/faiss/wiki/Faiss-indexes)

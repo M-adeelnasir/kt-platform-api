@@ -1,4 +1,4 @@
-# Lesson 9 — AST-aware Python children and semantic parents
+# AST-aware Python children and semantic parents
 
 Milestone 5, code-structure slice. Updated: 2026-12-20.
 
@@ -57,7 +57,7 @@ The manifest records the chosen policy, which changes its digest. The source's e
 configuration pins `chunking_policy` alongside its repository and embedding identity. Existing
 source records without that key retain the word policy. Switching the policy of an existing
 feed is rejected; use a separate experimental KB/source/index instead of mixing representations.
-This slice needs no additional schema migration beyond the snapshot migration from Lesson 8.
+This slice needs no additional schema migration beyond the snapshot migration from the source provenance document.
 
 Publication uses the existing staging/index/active-pointer flow. AST parse/admission failure
 occurs before publishing rows or vectors. Existing source IDs, commit/blob references, UUID
@@ -136,7 +136,7 @@ uv run python -m scripts.repository_snapshot --repo . --repository-key kt-ast --
 ```
 
 For a separate experimental source, add the same `--publish --workspace-id <uuid> --kb-id
-<uuid>` arguments as Lesson 8, then reuse the returned source ID for updates. Apply the pending
+<uuid>` arguments as the source provenance document, then reuse the returned source ID for updates. Apply the pending
 snapshot migration before using the updated application. Keep credentials in local environment
 configuration, not in command bodies or chat. Word-policy publication remains the default.
 
@@ -150,12 +150,7 @@ coverage wins, eleven losses, and nine ties. Keep word windows as the default. A
 child is only 43.82 words, so fixed-k search supplies much less context; definition boundaries
 alone are not a retrieval improvement.
 
-## Learning and remaining limits
-
-Trace one method from Git blob to raw child to parent members to an original-source citation.
-Explain why complete source coverage can improve while a coarse file metric stays unchanged.
-Compare the same query's code amount, selected scopes, and context byte cost across variants.
-Predict the effect of adding symbol headers before running that separate experiment.
+## Remaining limits
 
 Still open: nested/conditional symbol discovery and resolved references, exact generation
 token budgets, human label review, AST worker isolation, PostgreSQL/vector readiness and load,

@@ -1,4 +1,4 @@
-# Lesson 6 — Rerank a fixed candidate pool
+# Rerank a fixed candidate pool
 
 Milestone 4. Updated: 2026-12-19.
 
@@ -144,7 +144,7 @@ The experiment raises recall@5 from 0.8750 to 0.9250 but lowers nDCG@5 from 0.81
 serial CPU query p50/p95 becomes 10.53/13.88 seconds. Keep the disabled default. More retrieved
 evidence and better ordering are distinct goals, and this baseline only improves the former.
 
-## Tests and teach-back
+## Tests
 
 Unit tests exercise complete window coverage, late-window evidence, BERT pair construction,
 attention/type IDs, padding, max aggregation, stable ties, scoped candidate filtering,
@@ -157,12 +157,6 @@ reaches citations, false vector metadata cannot expose private text, and failure
 without generation. They are not PostgreSQL or real-model request load tests. The recorded
 development experiment separately exercises the real ONNX model and tokenizer.
 Validation: 173 tests pass, repository-wide Ruff passes, and mypy passes for 96 source files.
-
-Explain one gain and one regression using the saved input ranks and new scores. Then answer:
-could a better reranker fix a passage outside the pool? Why can a high relevance score still
-accompany an unsupported claim? What happens to evidence at token 700? Which parts of the
-HTTP request are outside the scoring deadline? Implement one measured policy change only
-after predicting its quality and cost effects.
 
 Primary implementation references:
 [Sentence Transformers cross-encoders](https://sbert.net/docs/cross_encoder/pretrained_models.html)

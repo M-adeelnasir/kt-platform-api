@@ -1,4 +1,4 @@
-# Lesson 16 — Bounded code search with original-source excerpts
+# Bounded code search with original-source excerpts
 
 Implemented: 2026-12-20. A lexical code-search slice of milestones 9/10, using milestone 3.
 
@@ -102,17 +102,11 @@ contracts, both chunk policies, deterministic ranking, current/history and KB/wo
 scope, literal directory boundaries/wildcards, filter-before-capacity behavior, corruption,
 changed evidence views, Unicode clipping, API/CLI/MCP parity, and incorrect response echoes.
 
-## Teach-back and next work
-
-Compare an exact identifier query with camel/snake components. Explain why a comment can
-rank without proving a definition, why filtered BM25 scores can change, and why scanned
-chunks can exceed ranked matches. Fetch a clipped hit's full source and check its range.
-Diagnose a 503 by narrowing filters without reinterpreting it as no matches.
+## Remaining work
 
 Independent relevance labels, larger corpora, persistent indexing, lexical/dense/hybrid
-code-search comparisons, pagination, a real IDE/LLM agent evaluation, teach-back, and
-service/auth/statement-deadline/load gates remain open. Next, return to Patric's outstanding
-performance request: a controlled ANN recall/quantization study against exact retrieval.
+code-search comparisons, pagination, a real IDE/LLM agent evaluation, and
+service/auth/statement-deadline/load gates remain open.
 Existing generation/retrieval rollout defaults remain unchanged. See
 [ADR 0013](decisions/0013-bounded-lexical-code-search.md) and
-[the earlier BM25 lesson](05-hybrid-retrieval.md).
+[the BM25 design](05-hybrid-retrieval.md).

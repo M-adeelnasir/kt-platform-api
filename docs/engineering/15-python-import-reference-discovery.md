@@ -1,9 +1,9 @@
-# Lesson 15 — Cross-file Python imports and candidate references
+# Cross-file Python imports and candidate references
 
 Implemented: 2026-12-20. A bounded first slice of cross-file discovery in milestones 9/10.
 
-This lesson records server version 1.1.0 and four tools. The subsequent
-[Lesson 16](16-bounded-code-search.md) adds code search in version 1.2.0; this lesson's
+This document records server version 1.1.0 and four tools. The subsequent
+[code search](16-bounded-code-search.md) adds code search in version 1.2.0; this document's
 earlier report retains its measured implementation and contract identities.
 
 KT can now connect an exact current Python definition to explicit imports and matching
@@ -117,17 +117,11 @@ relative packages, Unicode coordinates, shadowing/dynamic warnings, unsupported 
 both chunk policies, source retirement, scope isolation, changed snapshot views, source
 tampering, module collisions, result limits, typed-response rejection, and API/CLI/MCP parity.
 
-## Teach-back and remaining work
-
-Find one definition's import and load in another file, fetch both source chunks, and
-explain why their verified text establishes less than runtime resolution. Rebind the alias
-in a local exercise and predict the warning. Explain why changing `module_root` changes
-the module interpretation without changing original evidence. Diagnose an unresolved
-reference caused by a re-export, instance access, or unsupported conditional import.
+## Remaining work
 
 The [updated playbook](playbooks/python-symbol-investigation.md) incorporates candidate
 references. Code search, durable indexes, scope-aware binding analysis, multi-hop traversal,
-independent reference labels/recall, a real IDE/LLM agent evaluation, teach-back, PostgreSQL
+independent reference labels/recall, a real IDE/LLM agent evaluation, PostgreSQL
 integration, authentication, statement deadlines, and load tests remain open. The retrieval
 roadmap also retains ANN/quantization, freshness, and human evaluation gates. See
 [ADR 0012](decisions/0012-python-import-reference-candidates.md).

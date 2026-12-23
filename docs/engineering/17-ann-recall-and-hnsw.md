@@ -1,6 +1,6 @@
-# Lesson 17 — Exact neighbors, ANN recall, and HNSW tuning
+# Exact neighbors, ANN recall, and HNSW tuning
 
-Implemented and measured: 2026-12-21. First ANN study for milestone 8 and Patric's performance request.
+Implemented and measured: 2026-12-21.
 
 We now have a reproducible offline index experiment using Faiss CPU, with exact search,
 controlled HNSW settings, native resource accounting, and the existing KT relevance scorer.
@@ -31,7 +31,7 @@ The committed [vector bundle](../../evals/datasets/kt_developer_v1_nomic_vectors
 frozen KT dataset. It records source/dataset identity, passage/query IDs, Nomic artifact
 digest, prefixes, and preparation time. The six reserved test queries are never embedded
 or evaluated. Corpus vectors include the full retrieval corpus; scalar quantizer training
-in the next lesson uses corpus vectors, not query labels. Model preparation took 101.52 s
+in the quantization study uses corpus vectors, not query labels. Model preparation took 101.52 s
 and is excluded from all search timings.
 
 The second workload contains 8,192 independently generated Gaussian document vectors and
@@ -105,19 +105,14 @@ tests compare exact results to NumPy/application cosine, exercise every encoding
 input/configuration limits and thread restoration, and run both report paths without
 model calls. CI installs the optional index extra on Windows and Linux.
 
-## Teach-back and limits
-
-Explain neighbor recall versus relevance recall using the M8/ef8 result. Predict the effect
-of changing only query exploration, then compare the measured table. Identify build versus
-query costs and explain why repetitions are not independent relevance labels. Use an exact
-baseline and an agreed quality budget before deciding which points are acceptable.
+## Limits
 
 We retain existing providers/defaults. This is warm, serial, single-host CPU evidence with
 small development labels awaiting independent review. There is no production DB/Pinecone
 load test, concurrent update/delete/filter evaluation, peak-RSS measurement, confidence
 interval, or universal scale conclusion. Faiss parameters do not expose tuning knobs for
 the existing managed provider. See [ADR 0014](decisions/0014-offline-hnsw-study.md) and
-[Lesson 18](18-vector-quantization.md) for compression studied separately.
+[quantization study](18-vector-quantization.md) for compression studied separately.
 
 Primary reading: [Faiss HNSW index/parameter documentation](https://github.com/facebookresearch/faiss/wiki/Faiss-indexes),
 [Faiss runtime tuning](https://github.com/facebookresearch/faiss/wiki/Index-IO,-cloning-and-hyper-parameter-tuning),

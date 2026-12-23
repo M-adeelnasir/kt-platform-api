@@ -48,6 +48,6 @@ or a strict pre-materialization byte bound. Overlapping chunks can occupy multip
 Keep the existing application rollout defaults. Add independent code-search labels and
 controlled comparisons before stronger quality claims or model-backed tool modes. Persistent
 indexing, pagination, other languages/history, actual user identity, service load/deadlines,
-an IDE/LLM agent demo, and Adeel's teach-back remain open. Return next to the explicit
+an IDE/LLM agent demo remain open. Return next to the explicit
 ANN/quantization performance study, using exact retrieval as a measured reference. See
-[Lesson 16](../16-bounded-code-search.md).
+[code search](../16-bounded-code-search.md).

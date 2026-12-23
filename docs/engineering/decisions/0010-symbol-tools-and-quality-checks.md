@@ -38,4 +38,4 @@ and a 64 KiB response bound. SQL scan time is not bounded by the result limit. S
 deadlines, persistent indexing, pagination, cancellation, Unicode query handling, imports,
 references, multi-file investigation, actual auth, and service integration gates remain open.
 
-See [Lesson 13](../13-read-only-developer-tools.md) for reproduction and the exact boundary.
+See [developer tools](../13-read-only-developer-tools.md) for reproduction and the exact boundary.

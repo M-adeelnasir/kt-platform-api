@@ -77,4 +77,4 @@ it is an identity check, not an access-control mechanism or evidence of user aut
 Before promotion: independently reviewed real claims, question relevance/omission evaluation,
 compound/multi-source conflicts and adversarial content, exact prompt-token budgets, durable
 assessment records, and full-request load testing. Next implementation addresses bounded
-embedding caching and stage timing. See [Lesson 11](../11-python-source-facts.md).
+embedding caching and stage timing. See [source facts](../11-python-source-facts.md).

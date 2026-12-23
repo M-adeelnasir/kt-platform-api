@@ -1,9 +1,9 @@
-# Lesson 14 — MCP tools and bounded, resumable investigations
+# MCP tools and bounded, resumable investigations
 
 Implemented: 2026-12-20. First protocol/workflow slices of milestones 10 and 11.
 
-This lesson records server version 1.0.0 and its three initial tools. The subsequent
-[Lesson 15](15-python-import-reference-discovery.md) adds a fourth reference tool in
+This document records server version 1.0.0 and its three initial tools. The subsequent
+[import and reference discovery](15-python-import-reference-discovery.md) adds a fourth reference tool in
 version 1.1.0; the original smoke and contract versions retain their historical identities.
 
 A client can now discover three read-only MCP tools and resolve one exact Python definition
@@ -123,18 +123,14 @@ oversized responses, withhold stale/mismatched evidence, and check retry/deadlin
 behavior. CLI tests confirm resume refetches stale evidence and new runs preserve existing
 checkpoints. Validation: 382 tests, Ruff, and mypy for 143 source files.
 
-## Teach-back and remaining work
+## Remaining work
 
-Use the [investigation playbook](playbooks/python-symbol-investigation.md) to investigate
-one definition. Explain which fields bind its fact to source and why a historical result
-can be inspectable without being valid as current evidence. Predict the ledger after one
-failed lookup, a retry, a source fetch, and a resume; then confirm it from the checkpoint.
-Cancel a call, inspect its trace, and explain what backend work might still be running.
+The [investigation playbook](playbooks/python-symbol-investigation.md) shows a complete run.
 
 Cross-file imports/references, `search_code`, history discovery, an actual coding-agent/IDE
 demo, task-quality evaluation against simpler direct calls, PostgreSQL service validation,
-real identity, and load/deadline gates remain open. Independent labels, larger evaluations,
-and Adeel's teach-back remain separate completion gates. See
+real identity, and load/deadline gates remain open. Independent labels and larger
+evaluations remain separate completion gates. See
 [ADR 0011](decisions/0011-mcp-and-bounded-investigations.md).
 
 Primary references: [official Python SDK](https://github.com/modelcontextprotocol/python-sdk),

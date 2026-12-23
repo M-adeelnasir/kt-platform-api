@@ -1,4 +1,4 @@
-# Lesson 7 — Search precise children, assemble bounded context
+# Search precise children, assemble bounded context
 
 Milestone 5, first implementation slice. Updated: 2026-12-19.
 
@@ -158,7 +158,7 @@ independently and restart. Dense mode requires headers disabled; parent expansio
 with dense, lexical, or hybrid search. Disabling budget and expansion restores the prior
 unbudgeted context assembly.
 
-## Tests and teach-back
+## Tests
 
 Tests cover UTF-8 boundaries and exact numbered rendering, whole-child skips, anchor priority,
 deduplication and conflicting identities, parent pair/document boundaries, and non-recursion.
@@ -170,9 +170,6 @@ and abstention when no passage fits. These are not PostgreSQL or Pinecone load t
 The evaluator checks parity with existing raw hybrid retrieval, unchanged dense inputs,
 development-only query selection, all four equal-budget variants, and real JSON report export.
 Validation: 192 tests pass, repository-wide Ruff passes, and mypy passes for 100 source files.
-Explain why a gain in context coverage does not imply a gain in nDCG or answer support. Trace
-one citation to an added sibling. Predict what happens at a smaller byte budget and why a
-missing passage in another file cannot be recovered through same-document parent expansion.
 
 For context, [Anthropic's contextual retrieval study](https://www.anthropic.com/research/contextual-retrieval)
 evaluates generated chunk context for both embeddings and BM25; our deterministic lexical

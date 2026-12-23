@@ -52,5 +52,5 @@ application deployment gate.
 Keep this path deterministic. Before promoting stronger reference claims or adding graph
 traversal, collect independent labels and compare scope-aware analysis against this baseline
 for precision, coverage, budgets, and failure behavior. A real coding-agent demo, service
-integration/load tests, and Adeel's teach-back remain required. See
-[Lesson 15](../15-python-import-reference-discovery.md) for reproduction and limitations.
+integration/load tests remain required. See
+[import and reference discovery](../15-python-import-reference-discovery.md) for reproduction and limitations.

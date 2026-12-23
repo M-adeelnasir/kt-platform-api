@@ -1,4 +1,4 @@
-# Lesson 13 — Read-only symbol/source tools and repeatable checks
+# Read-only symbol/source tools and repeatable checks
 
 Implemented: 2026-12-20. First slices of milestones 9, 10, and 12; their full gates remain open.
 
@@ -126,15 +126,9 @@ Primary configuration references checked for this workflow:
 [checkout](https://github.com/actions/checkout),
 [uv's GitHub Actions guide](https://docs.astral.sh/uv/guides/integration/github/).
 
-## Teach-back and next work
+## Remaining work
 
-Explain candidate matching versus definition evidence, why `complete` stays false, and
-which facts a code tool can establish without model inference. Trace a returned symbol to
-its original chunk and historical/current status. Diagnose a 503 caused by broad filters.
-Explain the API/CLI contract, how MCP adds protocol discovery, and why CI configuration
-and an observed hosted CI result are separate evidence.
-
-The subsequent [Lesson 14](14-mcp-and-resumable-investigations.md) adds versioned read-only
+The subsequent [MCP and investigations](14-mcp-and-resumable-investigations.md) adds versioned read-only
 MCP contracts and a bounded investigation with retry/cancel/resume traces. Keep ANN/quantization,
 full-load, source freshness/retention, actual identity, and real PostgreSQL/vector-backend
-gates visible. Independent labels and teach-back exercises remain separate from code checks.
+gates visible. Independent labels remain separate from code checks.

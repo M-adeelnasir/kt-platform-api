@@ -1,4 +1,4 @@
-# Lesson 12 — Bound embedding work and measure its stages
+# Bound embedding work and measure its stages
 
 Implemented and measured: 2026-12-20. Cache reuse remains disabled by default.
 
@@ -144,13 +144,7 @@ Enable only after validation, by setting `EMBED_CACHE_ENABLED=true` and the matc
 digest in local configuration, then restarting the affected processes. Keep the default
 false until the correctness tests and measurements have actually passed.
 
-## Teach-back and remaining work
-
-Explain why input equality is insufficient without scope/model/prefix identity. Predict
-what happens on a rename, changed commit, new prefix, changed digest, expired TTL, and purge
-during inference. Trace one cache hit to its newly published evidence ID. Explain why a
-warm cache still performs identity probes and why this cache will not fix the previous
-102-second answer-generation time.
+## Remaining work
 
 Next: measure real PostgreSQL/vector-backend ingestion and full
 answer load; establish deadlines and concurrency budgets; study embedding reuse/retention

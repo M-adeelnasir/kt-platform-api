@@ -31,4 +31,4 @@ This is not a production VectorStore implementation, managed-provider tuning con
 proof of scale. Serialized size excludes process/metadata overhead. Warm serial timings
 and a small parameter sweep do not establish concurrency, cold startup, deletion/freshness,
 filter behavior, service p95, or independent semantic quality. Keep those gates explicit.
-See [Lesson 17](../17-ann-recall-and-hnsw.md) and [ADR 0015](0015-vector-quantization-study.md).
+See [ANN study](../17-ann-recall-and-hnsw.md) and [ADR 0015](0015-vector-quantization-study.md).

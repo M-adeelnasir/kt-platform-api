@@ -95,6 +95,6 @@ Before promotion: independently review pooled labels, add documents/questions wh
 and parent context matter, agree on full-request token/resource/latency budgets, and measure
 deployment load. Versioned source snapshots are the next dependency for exact commit/blob/
 path/line evidence, freshness, and later AST-aware children/parents. Keep this first structural
-slice distinct from completion of all milestone 5 learning and rollout gates.
+slice distinct from completion of all milestone 5 rollout gates.
 
-See [Lesson 7](../07-structured-context.md) for commands, settings, limits, and review exercises.
+See [structured context](../07-structured-context.md) for commands, settings, and limits.

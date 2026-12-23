@@ -53,4 +53,4 @@ tradeoff, not production load readiness or cold model startup performance.
 
 Promotion requires those checks, inspected measurements, and separate operational load,
 identity/index, and distributed retention gates. See
-[Lesson 12](../12-embedding-cache-and-traces.md) for the concrete commands and limitations.
+[embedding cache](../12-embedding-cache-and-traces.md) for the concrete commands and limitations.

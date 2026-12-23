@@ -101,4 +101,4 @@ Local application migration still requires the valid PostgreSQL connection reque
 the user; no credentials have appeared in `.env` or Windows environment settings during this
 run. The snapshot migration must be applied before using the updated API. PostgreSQL execution,
 concurrency/readiness, generation token budgets, and independent semantic evaluation remain
-open rollout gates. See [Lesson 9](../09-python-ast-chunking.md).
+open rollout gates. See [AST chunking](../09-python-ast-chunking.md).

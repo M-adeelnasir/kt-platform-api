@@ -79,7 +79,7 @@ relevant passages, developer questions, and a held-out split. Keep this small fi
 as a diagnostic regression check, and use the developer baseline for model/retriever decisions.
 
 Validation for this implementation: 68 tests passed; repository-wide Ruff passed; mypy passed
-for 78 source files. See [Lesson 2](../02-retrieval-evaluation.md) for formulas, policies, and commands.
+for 78 source files. See [retrieval evaluation](../02-retrieval-evaluation.md) for formulas, policies, and commands.
 
 ## Developer passage baseline — recorded 2026-12-13
 
@@ -109,7 +109,7 @@ Dense search misses labeled evidence for `kt-005` (out-of-range citation behavio
 scoping). It partially covers the cross-file evidence for transactions, queued ingestion, source
 polling, and seeded request identity. These are development diagnostics, not held-out findings.
 
-See [Lesson 3](../03-developer-dataset.md) for span mapping, overlap effects, and review limits.
+See [developer benchmark](../03-developer-dataset.md) for span mapping, overlap effects, and review limits.
 The dataset implementation passed 91 tests, Ruff, and mypy over 82 source files. The first run
 exposed a JSON-export bug; it was fixed and regression-tested before this successful report
 was saved. Timings are a single serial observation with uncontrolled cache/machine state.
@@ -157,7 +157,7 @@ This runner builds indexes once. Its query timings exclude the live DB fetch and
 BM25 construction alone was 280.99 ms on this small corpus. Therefore the sub-millisecond lexical
 query observations must not be presented as complete API latency. Live mode remains opt-in pending
 load and label review. See [ADR 0002](../decisions/0002-hybrid-retrieval.md) and
-[Lesson 5](../05-hybrid-retrieval.md) for controls, source-level error analysis, and operational limits.
+[hybrid retrieval](../05-hybrid-retrieval.md) for controls, source-level error analysis, and operational limits.
 
 ## Cross-encoder reranking — 2026-12-19
 
@@ -194,7 +194,7 @@ scoring request is cold and background/cache conditions are uncontrolled. Only d
 questions ran. Labels remain incomplete and independently unreviewed; the six reserved test
 questions remain unqueried. All 173 tests, Ruff, and mypy over 96 source files pass.
 See [ADR 0003](../decisions/0003-cross-encoder-reranking.md) and
-[Lesson 6](../06-cross-encoder-reranking.md) for failure policy, tradeoffs, and replay commands.
+[cross-encoder reranking](../06-cross-encoder-reranking.md) for failure policy, tradeoffs, and replay commands.
 
 ## Lexical headers and bounded parent context — 2026-12-19
 
@@ -220,7 +220,7 @@ exclude live DB/header reads, lexical rebuilding, sibling fetches, and generatio
 not establish a speedup or a production SLO. Only development queries ran, with six test
 questions still reserved and independent human review pending. All new flags remain off.
 Validation: 192 tests, Ruff, and mypy over 100 source files pass. See
-[ADR 0004](../decisions/0004-structured-context.md) and [Lesson 7](../07-structured-context.md).
+[ADR 0004](../decisions/0004-structured-context.md) and [structured context](../07-structured-context.md).
 
 ## Repository source-resolution smoke — 2026-12-19
 
@@ -243,7 +243,7 @@ scoping, stage isolation, conflicts, restore, invalid vectors, and integrity fai
 representative SQLite legacy tables and compiled for PostgreSQL, but the configured local
 PostgreSQL login is rejected and the application DB migration is not applied. See
 [ADR 0005](../decisions/0005-versioned-source-provenance.md) and
-[Lesson 8](../08-versioned-source-provenance.md) for reproduction and remaining rollout gates.
+[source provenance](../08-versioned-source-provenance.md) for reproduction and remaining rollout gates.
 
 ## AST-aware code chunking — 2026-12-20
 
@@ -268,7 +268,7 @@ Nomic, AST publication, live hybrid retrieval, and exact source lookup on one co
 with six children. It uses isolated SQLite/in-memory vectors, generates no answer, and does
 not modify the application DB/index. Real PostgreSQL application is still pending a valid
 local connection. All 263 tests, Ruff, and mypy (115 files) pass. See
-[ADR 0006](../decisions/0006-python-ast-chunking.md) and [Lesson 9](../09-python-ast-chunking.md).
+[ADR 0006](../decisions/0006-python-ast-chunking.md) and [AST chunking](../09-python-ast-chunking.md).
 
 ## Claim/evidence NLI — 2026-12-20
 
@@ -302,7 +302,7 @@ writes and does not apply the pending PostgreSQL migration.
 
 All 301 tests, Ruff, and mypy (123 files) pass. See
 [ADR 0007](../decisions/0007-claim-evidence-verification.md) and
-[Lesson 10](../10-claim-verification.md) for reproduction, contracts, error analysis, code
+[claim verification](../10-claim-verification.md) for reproduction, contracts, error analysis, code
 boundaries, independent label review, and remaining enablement gates.
 
 ## Server-derived Python source facts — 2026-12-20
@@ -348,7 +348,7 @@ All 322 tests, Ruff, and mypy (127 files) pass. Verification and AST publication
 stay unchanged: verification off, word publication default. These syntax checks establish
 neither runtime behavior nor complete question answering. See
 [ADR 0008](../decisions/0008-python-source-facts.md) and
-[Lesson 11](../11-python-source-facts.md) for reproduction and remaining gates.
+[source facts](../11-python-source-facts.md) for reproduction and remaining gates.
 
 ## Document embedding cache and stage timing — 2026-12-20
 
@@ -365,7 +365,7 @@ timings, not cold model startup, application DB/vector throughput, full-answer l
 retrieval-quality results. Cache reuse stays disabled by default.
 
 All 346 tests, Ruff, and mypy (133 files) pass. Earlier approval-review timeouts are resolved.
-See [Lesson 12](../12-embedding-cache-and-traces.md) and
+See [embedding cache](../12-embedding-cache-and-traces.md) and
 [ADR 0009](../decisions/0009-document-embedding-cache.md).
 
 ## Read-only developer tools — 2026-12-20
@@ -382,7 +382,7 @@ network-server, scale, retrieval-quality, MCP, or coding-agent evaluation. The A
 coverage incomplete. 358 tests pass with AI services unavailable; Ruff and mypy (136 files)
 pass. Both hosted Windows/Linux jobs subsequently pass for `87a142f` in
 [run 50670290359](https://github.com/M-adeelnasir/kt-platform-api/actions/runs/50670290359).
-See [Lesson 13](../13-read-only-developer-tools.md).
+See [developer tools](../13-read-only-developer-tools.md).
 
 ## MCP and resumable investigation smoke — 2026-12-20
 
@@ -405,7 +405,7 @@ Tests separately launch real stdio discovery, propagate actual SDK cancellation,
 retry/call/deadline limits, reject stale evidence, and check CLI checkpoint behavior.
 382 tests pass with AI services unavailable; Ruff and mypy (143 files) pass. CI now
 installs the optional agents extra on Windows and Linux. See
-[Lesson 14](../14-mcp-and-resumable-investigations.md) and
+[MCP and investigations](../14-mcp-and-resumable-investigations.md) and
 [ADR 0011](../decisions/0011-mcp-and-bounded-investigations.md).
 
 ## Cross-file import/reference smoke — 2026-12-20
@@ -428,7 +428,7 @@ the measured implementation identity and correlated API/tool traces.
 include aliases, relative packages, Unicode, shadowing, unsupported forms, both policies,
 retirement, scope isolation, changed snapshot views, tampering, module collisions,
 resource limits, typed-response rejection, and real API/CLI/MCP parity. See
-[Lesson 15](../15-python-import-reference-discovery.md) and
+[import and reference discovery](../15-python-import-reference-discovery.md) and
 [ADR 0012](../decisions/0012-python-import-reference-candidates.md).
 
 ## Bounded lexical code-search smoke — 2026-12-20
@@ -451,7 +451,7 @@ correlated source/retrieval/tool traces are recorded.
 query/result contracts, both policies, deterministic ranking, current/history and scope
 boundaries, literal path prefixes, filtering before capacity, corruption/changed views,
 Unicode clipping, real API/CLI/MCP parity, and wrong response echoes. See
-[Lesson 16](../16-bounded-code-search.md) and
+[code search](../16-bounded-code-search.md) and
 [ADR 0013](../decisions/0013-bounded-lexical-code-search.md).
 
 ## HNSW/ANN and vector quantization studies — 2026-12-21
@@ -487,6 +487,6 @@ Serialized size plus retained originals is not peak RSS. These are warm serial C
 with small development labels awaiting review and a separate unlabeled synthetic workload,
 not production service/scale/agent results. Existing providers, precision, and defaults stay
 unchanged. All 474 tests, Ruff, mypy (156 files), and lock consistency pass locally. See
-[Lesson 17](../17-ann-recall-and-hnsw.md), [Lesson 18](../18-vector-quantization.md),
+[ANN study](../17-ann-recall-and-hnsw.md), [quantization study](../18-vector-quantization.md),
 [ADR 0014](../decisions/0014-offline-hnsw-study.md), and
 [ADR 0015](../decisions/0015-vector-quantization-study.md).

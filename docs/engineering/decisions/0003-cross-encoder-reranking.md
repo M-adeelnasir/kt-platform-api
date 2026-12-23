@@ -123,5 +123,5 @@ warmup/failure policy. Preserve the reserved split for a later frozen decision. 
 contextual headers and bounded parent/child expansion as separate measured changes, preserving
 exact source evidence; repository AST chunking also requires the planned snapshot provenance.
 
-See [Lesson 6](../06-cross-encoder-reranking.md) for reproduction commands, token policies,
-primary references, and the teach-back exercise.
+See [cross-encoder reranking](../06-cross-encoder-reranking.md) for reproduction commands, token policies,
+and primary references.

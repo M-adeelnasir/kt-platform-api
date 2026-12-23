@@ -1,4 +1,7 @@
-# Lesson 5 — BM25 candidates and reciprocal rank fusion
+# BM25 candidates and reciprocal rank fusion
+
+> Hybrid is the default since [ADR 0016](decisions/0016-hybrid-retrieval-default.md), with a cached
+> index and dense search above the chunk budget. This document records the original opt-in version.
 
 Milestone 3. Updated: 2026-12-17.
 
@@ -123,7 +126,7 @@ is recorded separately. Do not present the fixture latency as complete API laten
 judgments remain incomplete and independently unreviewed; no answer generation or entailment
 check is part of this benchmark.
 
-## Validation and review exercise
+## Validation
 
 Tests cover hand-calculated BM25/RRF values, identifiers, empty matches, duplicate/tie behavior,
 pre-ranking scope statistics, explicit failures, and no embedding calls in lexical-only mode.
@@ -134,10 +137,6 @@ are not PostgreSQL/Pinecone integration or production load tests.
 
 Validation for this slice: 144 tests passed, repository-wide Ruff passed, and mypy passed for
 91 source files. The ablation CLI's JSON export and default development-only selection are tested.
-
-Before proceeding to reranking, inspect one query where fusion helps and one where it loses.
-Use the branch-rank metadata to explain the final order. Then distinguish candidate recall,
-ranking quality, and claim support: which stage would need to change for each failure?
 
 ## Recorded result
 

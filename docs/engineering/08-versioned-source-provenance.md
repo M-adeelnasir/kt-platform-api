@@ -1,4 +1,4 @@
-# Lesson 8 — Versioned source evidence and safe publication
+# Versioned source evidence and safe publication
 
 Milestone 6, repository snapshot slice. Updated: 2026-12-19.
 
@@ -165,7 +165,7 @@ The configured local PostgreSQL connection rejected authentication during this i
 session, so the migration was not applied to that database. Correct `DATABASE_URL` locally
 and run the upgrade before application use; do not paste credentials into chat.
 
-## Reproducible validation and learning exercise
+## Reproducible validation
 
 ```powershell
 uv run pytest -q
@@ -187,11 +187,6 @@ API citations, malformed vectors/coordinates, and generation blocked on failed i
 Validation: 241 tests pass, repository-wide Ruff passes, and mypy passes for 110 source files.
 The new migration is executed up/down against representative SQLite legacy tables, preserving
 their rows, and its PostgreSQL DDL is compiled. This is not a real PostgreSQL upgrade test.
-
-Trace an old citation after publishing a rename. Explain why staged vectors need a separate
-namespace, which DB commit makes a revision current, and what remains true when cleanup fails.
-Then distinguish commit identity, the active indexed commit, the working tree, and the remote
-repository's latest state. Design an incremental blob-cache key before changing this policy.
 
 See [ADR 0005](decisions/0005-versioned-source-provenance.md). Primary Git references:
 [tree listing](https://git-scm.com/docs/git-ls-tree),

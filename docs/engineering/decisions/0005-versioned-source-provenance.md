@@ -96,4 +96,4 @@ Complete system-wide freshness requires tracking and invalidating those derived 
 
 The next code slice can now build Python AST-aware children/parents while preserving original
 source coordinates. Claim verification, generation-token budgeting, broader relevance labels,
-and deployment performance remain separate gates. See [Lesson 8](../08-versioned-source-provenance.md).
+and deployment performance remain separate gates. See [source provenance](../08-versioned-source-provenance.md).

@@ -1,4 +1,4 @@
-# Lesson 2 — Measure retrieval before changing it
+# Measure retrieval before changing it
 
 Milestone 1, first slice. Updated: 2026-12-13.
 
@@ -112,16 +112,10 @@ generation, database hydration, and networked vector-store access. p50 uses the 
 nearest rank (`ceil(0.95 * n)`). These small, serial, single-pass observations are not production
 load measurements. Cache state and competing machine workloads are not controlled.
 
-## Review exercise and next slice
-
-Explain why the example has perfect recall but nDCG below 0.6. Then predict what happens to
-recall, reciprocal rank, and nDCG if `direct` moves from rank 3 to rank 1.
+## Reading a report
 
 Inspect a saved query's `ranked_chunks`, `ranked_documents`, and `metrics`. Identify a miss or
 a low-ranked expected document and read the underlying fixture text. Before improving retrieval,
 decide whether the failure is retrieval, an incomplete relevance judgment, or an ambiguous question.
 
-Next we define the developer relevance schema with stable revision/path/span IDs, author the
-initial 30 reviewable developer questions, and judge exact evidence. Preserve separate development
-and held-out splits before selecting models. Milestone 1 remains open until those judgments and
-the developer baseline exist; lesson completion also requires Adeel's review and teach-back.
+The [developer benchmark](03-developer-dataset.md) adds stable evidence spans and separate splits.

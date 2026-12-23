@@ -1,4 +1,4 @@
-# Lesson 4 — Select models with controlled evidence
+# Select models with controlled evidence
 
 Milestone 2, initial comparison. Updated: 2026-12-17.
 
@@ -22,7 +22,7 @@ claim to have found the current globally best embedding model.
 | --- | --- | --- | --- |
 | Installed Nomic | Current KT baseline and known deployment path | 768 dimensions; the Ollama library advertises a 2K packaged context | `nomic` profile |
 | Qwen3-Embedding-0.6B | Instruction-aware text/code retrieval candidate through the same local runtime | Up to 1024 dimensions; upstream card specifies 32K context; runtime context must be recorded separately | `qwen3-0.6b` profile |
-| BGE-small-en-v1.5 | Lightweight English control, including the model mentioned in the original feedback | 384 dimensions and 512-token sequence length; a 450-word code chunk may exceed this | Deferred adapter/token-budget study |
+| BGE-small-en-v1.5 | Lightweight English control and common starter model | 384 dimensions and 512-token sequence length; a 450-word code chunk may exceed this | Deferred adapter/token-budget study |
 
 Sources: [Nomic Ollama artifact](https://ollama.com/library/nomic-embed-text),
 [Qwen model card](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B),
@@ -114,10 +114,6 @@ and an explicit decision justify promotion. Adoption requires wiring the selecte
 provider construction, building a versioned parallel index, validating dimension/model identity
 at query time, and retaining the previous index for rollback. Equal dimension does not make
 different models' vectors interchangeable. Those migration checks are still future work.
-
-Review exercise: explain why a 1024-dimensional model is not automatically better, why silently
-truncating a passage invalidates source-coverage assumptions, and why an aggregate nDCG gain
-can coexist with regressions on important developer questions.
 
 ## Recorded outcome
 

@@ -1,8 +1,8 @@
-# Lesson 10 — Check each claim against its cited evidence
+# Check each claim against its cited evidence
 
 Implemented: 2026-12-20. This is the first slice of milestone 7, not its completion.
 
-Extension: [Lesson 11](11-python-source-facts.md) now admits a separate server-rendered
+Extension: [source facts](11-python-source-facts.md) now admits a separate server-rendered
 source-fact claim for Python definition locations and scalar literal defaults. The prose
 and behavior limits described here still apply to model-authored claims.
 
@@ -154,12 +154,7 @@ not promote another threshold from inspecting these audit failures and reuse thi
 as fresh confirmation. This slice adds no migration and does not resolve the already
 pending PostgreSQL authentication/migration prerequisite.
 
-## Teach-back and next work
-
-Explain the difference between citation validity, source integrity, relevance, and entailment.
-Trace an accepted answer to each checked link. Explain why "supported" is not code execution,
-why an extra irrelevant citation rejects the whole answer, and why neutral differs from
-contradiction even though both cause abstention. Predict what happens for a 513-token pair.
+## Remaining work
 
 Next: bounded source/symbol checks for code claims; independently reviewed real KT claim
 labels; compound/multi-source and adversarial examples; full-answer evaluation and latency

@@ -74,4 +74,4 @@ Before enablement: independently review and expand real KT claim labels; evaluat
 atomicity, omission, multi-source conflicts, question responsiveness, prompt injection and
 generated-answer support; compare NLI alternatives and decision policies with fresh audit
 data; measure full-request latency, load, and initialization. Add bounded code/source checks
-and durable assessment records separately. See [Lesson 10](../10-claim-verification.md).
+and durable assessment records separately. See [claim verification](../10-claim-verification.md).
