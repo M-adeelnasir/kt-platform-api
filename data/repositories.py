@@ -550,6 +550,13 @@ class ChunkRepository(ScopedRepository):
             (chunk, document, snapshot) for chunk, document, snapshot in self._session.execute(stmt)
         ]
 
+    def count_for_kb(self, knowledge_base_id: uuid.UUID, *, limit: int) -> int:
+        """Current chunk count up to `limit`; ask for one more than a budget to detect overflow."""
+        if type(limit) is not int or limit < 1:
+            raise ValueError("chunk limit must be a positive integer")
+        bounded = self._for_kb(knowledge_base_id).with_only_columns(Chunk.id).limit(limit)
+        return int(self._session.scalar(select(func.count()).select_from(bounded.subquery())) or 0)
+
     def list_for_kb(self, knowledge_base_id: uuid.UUID, *, limit: int) -> Sequence[Chunk]:
         if type(limit) is not int or limit < 1:
             raise ValueError("chunk limit must be a positive integer")

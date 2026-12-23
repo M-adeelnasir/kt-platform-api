@@ -20,16 +20,18 @@ from sqlalchemy.pool import StaticPool
 
 from ai.chunking import chunk_text
 from ai.context import EvidenceChunk, render_context
+from ai.lexical_cache import LexicalIndexCache
 from ai.nli import NliScores, VerificationError
 from ai.rag import retrieve
 from ai.reranker import RerankingError
+from ai.retrieval import RetrievalCapacityError
 from ai.types import LLMResult
 from app.deps import RequestContext, db_session, get_request_context
 from app.main import create_app
 from config.settings import Settings
 from data.db import Base
 from data.models import Chunk, Document, KnowledgeBase, Member, Source, Workspace
-from data.repositories import ChunkRepository, DocumentRepository
+from data.repositories import ChunkRepository, DocumentRepository, KnowledgeBaseRepository
 from vector.client import InMemoryVectorStore, VectorRecord
 
 
@@ -144,6 +146,7 @@ def test_lexical_path_reads_fresh_committed_text_without_ai_dependencies(
         == []
     )
     corpus.target.text = "new_nonce is now the source identifier"
+    KnowledgeBaseRepository(corpus.session, corpus.workspace.id).touch_content(corpus.kb.id)
     corpus.session.commit()
     result = retrieve(
         corpus.session,
@@ -207,7 +210,8 @@ def test_ask_route_returns_503_at_capacity_before_calling_models(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "ai.rag.get_settings", lambda: Settings(retrieval_mode="hybrid", lexical_max_chunks=1)
+        "ai.rag.get_settings",
+        lambda: Settings(retrieval_mode="hybrid", lexical_max_chunks=1, lexical_overflow="fail"),
     )
     provider = Mock(side_effect=AssertionError("capacity must be checked before models"))
     monkeypatch.setattr("ai.rag.get_embedder", provider)
@@ -217,6 +221,97 @@ def test_ask_route_returns_503_at_capacity_before_calling_models(
     assert response.status_code == 503
     assert response.json()["detail"] == "Knowledge search is temporarily unavailable."
     provider.assert_not_called()
+
+
+def test_default_settings_find_an_identifier_that_dense_search_misses(
+    corpus: Corpus,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("ai.rag.get_settings", lambda: Settings(_env_file=None))
+    store = InMemoryVectorStore()
+    store.upsert(
+        corpus.workspace.pinecone_namespace,
+        [VectorRecord(str(corpus.noise.id), [1.0, 0.0], {"knowledge_base_id": str(corpus.kb.id)})],
+    )
+    embedder = Mock()
+    embedder.embed_query.return_value = [1.0, 0.0]
+    monkeypatch.setattr("ai.rag.get_embedder", lambda: embedder)
+    monkeypatch.setattr("ai.rag.get_vector_store", lambda: store)
+    result = retrieve(
+        corpus.session,
+        workspace=corpus.workspace,
+        knowledge_base_id=corpus.kb.id,
+        query="get_request_context",
+    )
+    assert {r.chunk_id for r in result} == {corpus.target.id, corpus.noise.id}
+
+
+def test_hybrid_uses_dense_search_alone_above_the_lexical_budget(
+    corpus: Corpus,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from ai.telemetry import collect_traces
+
+    monkeypatch.setattr(
+        "ai.rag.get_settings", lambda: Settings(retrieval_mode="hybrid", lexical_max_chunks=1)
+    )
+    store = InMemoryVectorStore()
+    store.upsert(
+        corpus.workspace.pinecone_namespace,
+        [VectorRecord(str(corpus.noise.id), [1.0, 0.0], {"knowledge_base_id": str(corpus.kb.id)})],
+    )
+    embedder = Mock()
+    embedder.embed_query.return_value = [1.0, 0.0]
+    monkeypatch.setattr("ai.rag.get_embedder", lambda: embedder)
+    monkeypatch.setattr("ai.rag.get_vector_store", lambda: store)
+    with collect_traces() as traces:
+        result = retrieve(
+            corpus.session,
+            workspace=corpus.workspace,
+            knowledge_base_id=corpus.kb.id,
+            query="get_request_context",
+        )
+    assert [r.chunk_id for r in result] == [corpus.noise.id]
+    assert any(t.counts.get("lexical_over_budget") == 1 for t in traces)
+    with pytest.raises(RetrievalCapacityError):
+        retrieve(
+            corpus.session,
+            workspace=corpus.workspace,
+            knowledge_base_id=corpus.kb.id,
+            query="get_request_context",
+            mode="lexical",
+        )
+
+
+def test_lexical_index_is_reused_until_the_corpus_changes(
+    corpus: Corpus,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cache = LexicalIndexCache(100)
+    monkeypatch.setattr("ai.rag.get_lexical_cache", lambda: cache)
+    builds = Mock(side_effect=ChunkRepository.list_for_kb, autospec=True)
+    monkeypatch.setattr(ChunkRepository, "list_for_kb", lambda *a, **k: builds(*a, **k))
+
+    def search(knowledge_base_id: uuid.UUID) -> set[uuid.UUID]:
+        return {
+            r.chunk_id
+            for r in retrieve(
+                corpus.session,
+                workspace=corpus.workspace,
+                knowledge_base_id=knowledge_base_id,
+                query="get_request_context",
+                mode="lexical",
+            )
+        }
+
+    assert search(corpus.kb.id) == search(corpus.kb.id) == {corpus.target.id}
+    assert builds.call_count == 1
+    assert search(corpus.other_kb.id) == {corpus.secret.id}
+    assert builds.call_count == 2
+    corpus.session.delete(corpus.target)
+    corpus.session.commit()
+    assert search(corpus.kb.id) == set()
+    assert builds.call_count == 3
 
 
 @pytest.mark.parametrize("fails", [False, True])
@@ -350,6 +445,7 @@ def test_markdown_section_headers_are_derived_from_matching_original_windows(
     assert result[0].chunk_id == corpus.target.id
     assert result[0].text == last.text
     corpus.target.text = "older child content does not match the stored source"
+    KnowledgeBaseRepository(corpus.session, corpus.workspace.id).touch_content(corpus.kb.id)
     corpus.session.commit()
     assert (
         retrieve(

@@ -142,6 +142,7 @@ def test_live_retrieval_preserves_scope_and_ranking(monkeypatch: pytest.MonkeyPa
         knowledge_base_id=kb_id,
         query="target",
         top_k=2,
+        mode="dense",
     )
     assert [r.chunk_id for r in result] == [first, second]
     assert [r.title for r in result] == ["Runbook", "Runbook"]

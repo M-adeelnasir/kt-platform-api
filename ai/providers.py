@@ -10,6 +10,7 @@ from typing import Protocol, runtime_checkable
 from ai.document_embeddings import DocumentEmbeddingService, EmbeddingError, EmbeddingLimits
 from ai.embedder import Embedder, build_embedder
 from ai.embedding_cache import EmbeddingCache, EmbeddingIdentity
+from ai.lexical_cache import LexicalIndexCache
 from ai.llm import LLMProvider, build_llm_provider
 from ai.nli import NliProvider, OnnxNli, VerificationError
 from ai.reranker import OnnxCrossEncoder, Reranker, RerankingError, RerankLimits
@@ -39,6 +40,11 @@ def get_document_cache() -> EmbeddingCache:
         max_bytes=settings.embed_cache_max_bytes,
         ttl_seconds=settings.embed_cache_ttl_seconds,
     )
+
+
+@lru_cache(maxsize=1)
+def get_lexical_cache() -> LexicalIndexCache:
+    return LexicalIndexCache(get_settings().lexical_cache_max_chunks)
 
 
 def document_service(provider: Embedder) -> DocumentEmbeddingService:

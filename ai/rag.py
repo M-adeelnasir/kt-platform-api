@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -23,18 +24,19 @@ from ai.context import (
     search_texts,
 )
 from ai.lexical import BM25Index, LexicalRecord
-from ai.providers import get_embedder, get_llm, get_nli, get_reranker
+from ai.lexical_cache import LexicalIndexKey
+from ai.providers import get_embedder, get_lexical_cache, get_llm, get_nli, get_reranker
 from ai.reranker import RerankingError, rerank_candidates
 from ai.retrieval import RetrievalCapacityError, RetrievalMode, retrieve_candidates
 from ai.source_facts import MAX_CATALOGUE_BYTES, MAX_FACTS
-from ai.telemetry import stage, traced
+from ai.telemetry import count, stage, traced
 from ai.types import Citation, GroundedAnswer, LLMMessage, SourceFact, SourceReference
 from ai.verification import CLAIM_PROMPT, SOURCE_FACT_PROMPT, VerificationPolicy, verify_claims
 from config import get_settings
 from core.provenance import ProvenanceError, verified_sources
 from core.source_facts import source_fact_catalogues
 from core.source_structure import SourceStructure
-from data.models import Workspace
+from data.models import Chunk, Workspace
 from data.repositories import (
     ChunkRepository,
     DocumentRepository,
@@ -82,6 +84,87 @@ class RetrievedChunk:
     source_facts: tuple[SourceFact, ...] = ()
 
 
+def _lexical_index(
+    session: Session,
+    *,
+    workspace: Workspace,
+    knowledge_base_id: uuid.UUID,
+    structure: SourceStructure,
+) -> BM25Index | None:
+    """The scoped BM25 index for current evidence, or None when the corpus is over budget."""
+    settings = get_settings()
+    chunk_repo = ChunkRepository(session, workspace.id)
+    kb = KnowledgeBaseRepository(session, workspace.id).get(knowledge_base_id)
+    with stage("lexical_scope"):
+        chunk_count = chunk_repo.count_for_kb(
+            knowledge_base_id, limit=settings.lexical_max_chunks + 1
+        )
+    if chunk_count > settings.lexical_max_chunks:
+        count("lexical_over_budget", 1)
+        logger.warning("lexical chunk budget exceeded for KB %s", knowledge_base_id)
+        return None
+
+    def build() -> BM25Index:
+        with stage("lexical_build"):
+            corpus = chunk_repo.list_for_kb(knowledge_base_id, limit=settings.lexical_max_chunks)
+            texts = {str(c.id): c.text for c in corpus}
+            if settings.search_context_enabled:
+                texts = _header_texts(
+                    session, workspace, knowledge_base_id, corpus, structure=structure
+                )
+            scope = {
+                "workspace_id": str(workspace.id),
+                "knowledge_base_id": str(knowledge_base_id),
+            }
+            return BM25Index(
+                workspace.pinecone_namespace,
+                [LexicalRecord(cid, text, scope) for cid, text in texts.items()],
+            )
+
+    if kb is None or not chunk_count:
+        return build()
+    index, cached = get_lexical_cache().get(
+        LexicalIndexKey(
+            workspace.id,
+            knowledge_base_id,
+            kb.content_revision,
+            chunk_count,
+            settings.search_context_enabled,
+        ),
+        build,
+    )
+    count("lexical_index_cached", int(cached))
+    return index
+
+
+def _header_texts(
+    session: Session,
+    workspace: Workspace,
+    knowledge_base_id: uuid.UUID,
+    corpus: Sequence[Chunk],
+    *,
+    structure: SourceStructure,
+) -> dict[str, str]:
+    settings = get_settings()
+    document_ids = list({c.document_id for c in corpus})
+    if len(document_ids) > settings.search_context_max_documents:
+        raise RetrievalCapacityError("search-header document budget exceeded")
+    documents = DocumentRepository(session, workspace.id).search_documents(
+        knowledge_base_id,
+        document_ids,
+        max_markdown_characters=settings.search_context_max_markdown_characters,
+    )
+    if any(
+        d.markdown is not None and len(d.markdown) > settings.search_context_max_markdown_characters
+        for d in documents.values()
+    ):
+        raise RetrievalCapacityError("search-header Markdown budget exceeded")
+    return search_texts(
+        [structure.evidence(c) for c in corpus],
+        {str(cid): SearchDocument(str(cid), d.title, d.markdown) for cid, d in documents.items()},
+    )
+
+
 @traced("rag_retrieve")
 def retrieve(
     session: Session,
@@ -104,47 +187,15 @@ def retrieve(
     structure = SourceStructure(doc_repo, SourceRepository(session, workspace.id))
     lexical_index = None
     if retrieval_mode != "dense":
-        corpus = chunk_repo.list_for_kb(knowledge_base_id, limit=settings.lexical_max_chunks + 1)
-        if len(corpus) > settings.lexical_max_chunks:
-            logger.warning("lexical chunk budget exceeded for KB %s", knowledge_base_id)
-            raise RetrievalCapacityError("scoped lexical corpus exceeds configured chunk budget")
-        lexical_texts = {str(c.id): c.text for c in corpus}
-        if settings.search_context_enabled:
-            document_ids = list({c.document_id for c in corpus})
-            if len(document_ids) > settings.search_context_max_documents:
-                raise RetrievalCapacityError("search-header document budget exceeded")
-            documents = doc_repo.search_documents(
-                knowledge_base_id,
-                document_ids,
-                max_markdown_characters=settings.search_context_max_markdown_characters,
-            )
-            if any(
-                d.markdown is not None
-                and len(d.markdown) > settings.search_context_max_markdown_characters
-                for d in documents.values()
-            ):
-                raise RetrievalCapacityError("search-header Markdown budget exceeded")
-            lexical_texts = search_texts(
-                [structure.evidence(c) for c in corpus],
-                {
-                    str(cid): SearchDocument(str(cid), d.title, d.markdown)
-                    for cid, d in documents.items()
-                },
-            )
-        lexical_index = BM25Index(
-            workspace.pinecone_namespace,
-            [
-                LexicalRecord(
-                    str(c.id),
-                    lexical_texts[str(c.id)],
-                    {
-                        "workspace_id": str(workspace.id),
-                        "knowledge_base_id": str(knowledge_base_id),
-                    },
-                )
-                for c in corpus
-            ],
+        lexical_index = _lexical_index(
+            session, workspace=workspace, knowledge_base_id=knowledge_base_id, structure=structure
         )
+        if lexical_index is None:
+            if retrieval_mode == "lexical" or settings.lexical_overflow == "fail":
+                raise RetrievalCapacityError(
+                    "scoped lexical corpus exceeds configured chunk budget"
+                )
+            retrieval_mode = "dense"
     vector_store = None
     if retrieval_mode != "lexical":
         active = SnapshotRepository(session, workspace.id).active_snapshots(

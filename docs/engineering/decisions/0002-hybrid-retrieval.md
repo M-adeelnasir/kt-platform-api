@@ -1,6 +1,7 @@
 # ADR 0002 — Add bounded hybrid retrieval with an opt-in rollout
 
-Date: 2026-12-17. Status: implemented behind configuration; broad rollout deferred.
+Date: 2026-12-17. Status: implemented. The default was changed to hybrid by
+[ADR 0016](0016-hybrid-retrieval-default.md); the per-request index rebuild below is superseded.
 
 ## Decision
 

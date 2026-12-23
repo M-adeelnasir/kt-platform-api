@@ -64,11 +64,15 @@ class Settings(BaseSettings):
     embed_cache_max_bytes: int = Field(default=16777216, ge=1, le=1073741824)
     embed_cache_ttl_seconds: float = Field(default=900, gt=0, le=86400)
 
-    # Opt-in until the application-side lexical index has been load-tested for the deployment.
-    retrieval_mode: Literal["dense", "lexical", "hybrid"] = "dense"
+    # Hybrid measured best on the development set (ADR 0016). `dense` remains the rollback.
+    retrieval_mode: Literal["dense", "lexical", "hybrid"] = "hybrid"
     retrieval_candidate_k: int = Field(default=40, ge=8, le=500)
     retrieval_rrf_constant: int = Field(default=60, ge=1)
     lexical_max_chunks: int = Field(default=5000, ge=1, le=50000)
+    # Above lexical_max_chunks, hybrid either answers from dense search alone or returns 503.
+    lexical_overflow: Literal["dense", "fail"] = "dense"
+    # Process-local BM25 index reuse, in total indexed chunks; zero rebuilds for each question.
+    lexical_cache_max_chunks: int = Field(default=20000, ge=0, le=200000)
     search_context_enabled: bool = False  # BM25 title + explicit Markdown section headers
     search_context_max_documents: int = Field(default=128, ge=1, le=512)
     search_context_max_markdown_characters: int = Field(default=100000, ge=1, le=500000)

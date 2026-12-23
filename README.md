@@ -74,8 +74,8 @@ the new model has the same vector dimension.
 - **Source synchronization:** changed documents refresh their searchable chunks; explicit
   deletion events retire current evidence. Sync leases coordinate workers, and a durable
   outbox retries retired-vector cleanup. See [connector operations](docs/operations/connector-sync.md).
-- **Retrieval:** scoped dense/BM25/hybrid candidates, optional cross-encoder reranking,
-  bounded context expansion, and embedding caching. Optional modes have independent rollout gates.
+- **Retrieval:** dense and identifier-aware BM25 candidates fused with RRF, scoped to one knowledge
+  base. Cross-encoder reranking, context expansion, and embedding caching are optional stages.
 - **Source provenance:** immutable repository snapshots and exact commit/blob/path/line
   references, with current and historical source lookup.
 - **Developer tools:** read-only code search, Python symbol/reference discovery, CLI/MCP
@@ -89,6 +89,22 @@ the new model has the same vector dimension.
   [reproducible benchmarks](docs/engineering/results/README.md), a frozen development dataset,
   Windows/Linux CI for lint, strict typing, and isolated integration tests, plus a dedicated
   [PostgreSQL migration/concurrency gate](docs/operations/postgres-integration.md).
+
+### Measured retrieval quality
+
+20 scored development questions over a frozen 54-file snapshot of this codebase, top 5 passages:
+
+| | Recall | MRR | nDCG |
+| --- | --- | --- | --- |
+| Dense only | 0.708 | 0.643 | 0.618 |
+| BM25 only | 0.850 | 0.773 | 0.748 |
+| **Hybrid (default)** | **0.875** | **0.838** | **0.810** |
+| Hybrid + MiniLM cross-encoder | 0.925 | 0.735 | 0.770 |
+
+The cross-encoder finds more evidence but orders it worse and takes seconds per question, so it
+stays off. Labels are agent-assisted and not yet independently reviewed. See
+[ADR 0016](docs/engineering/decisions/0016-hybrid-retrieval-default.md) for latency and method, and
+the [engineering overview](docs/engineering/README.md) for every stage and what remains open.
 
 Benchmark results document measured conditions and tradeoffs. Experimental ANN/quantization
 runners are offline tools; shared deployment still requires external identity, application

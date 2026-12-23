@@ -1,7 +1,7 @@
 """Small-corpus BM25 with identifier-aware tokens and pre-ranking scope filters.
 
-This index is immutable after construction. Live callers rebuild it from bounded,
-committed DB rows; a larger persistent lexical backend is a separate scale decision.
+This index is immutable after construction. Live callers build it from bounded, committed DB
+rows and reuse it through `ai.lexical_cache`; a larger persistent backend is a separate decision.
 """
 
 from __future__ import annotations
@@ -11,19 +11,24 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import lru_cache
 
 from vector.client import VectorMatch
 
 
 def tokenize(text: str) -> list[str]:
-    tokens = []
+    tokens: list[str] = []
     for identifier in re.findall(r"[^\W_]+(?:_[^\W_]+)*", text, flags=re.UNICODE):
-        whole = identifier.casefold()
-        tokens.append(whole)
-        split = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", identifier)
-        split = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", split).replace("_", " ")
-        tokens.extend(part for part in dict.fromkeys(split.casefold().split()) if part != whole)
+        tokens.extend(_identifier_tokens(identifier))
     return tokens
+
+
+@lru_cache(maxsize=65536)
+def _identifier_tokens(identifier: str) -> tuple[str, ...]:
+    whole = identifier.casefold()
+    split = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", identifier)
+    split = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", split).replace("_", " ")
+    return (whole, *(part for part in dict.fromkeys(split.casefold().split()) if part != whole))
 
 
 @dataclass(frozen=True)
@@ -45,7 +50,8 @@ class BM25Index:
             raise ValueError("lexical record IDs must be unique")
         self.namespace = namespace
         self.k1, self.b = k1, b
-        self._records = {r.id: LexicalRecord(r.id, r.text, dict(r.metadata)) for r in records}
+        # Only postings are needed after construction; retaining text would double memory.
+        self._metadata = {r.id: dict(r.metadata) for r in records}
         self._lengths: dict[str, int] = {}
         self._postings: dict[str, dict[str, int]] = defaultdict(dict)
         for record in records:
@@ -53,6 +59,9 @@ class BM25Index:
             self._lengths[record.id] = counts.total()
             for term, frequency in counts.items():
                 self._postings[term][record.id] = frequency
+
+    def __len__(self) -> int:
+        return len(self._metadata)
 
     def query(
         self,
@@ -68,9 +77,8 @@ class BM25Index:
             raise ValueError("top_k must be a positive integer")
         allowed = {
             rid
-            for rid, record in self._records.items()
-            if not metadata_filter
-            or all(record.metadata.get(k) == v for k, v in metadata_filter.items())
+            for rid, metadata in self._metadata.items()
+            if not metadata_filter or all(metadata.get(k) == v for k, v in metadata_filter.items())
         }
         if not allowed:
             return []
@@ -91,6 +99,6 @@ class BM25Index:
                 )
                 scores[rid] += idf * frequency * (self.k1 + 1) / (frequency + normalization)
         return [
-            VectorMatch(rid, score, dict(self._records[rid].metadata))
+            VectorMatch(rid, score, dict(self._metadata[rid]))
             for rid, score in sorted(scores.items(), key=lambda item: (-item[1], item[0]))[:top_k]
         ]
