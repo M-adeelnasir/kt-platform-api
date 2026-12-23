@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from ai.python_references import ReferencesCapacityError, module_name, syntax_references
+from ai.python_references import (
+    ReferencesCapacityError,
+    mention_pattern,
+    mentions,
+    module_name,
+    syntax_references,
+)
 from ai.source_facts import SourceFactsUnavailable
 
 
@@ -109,3 +115,34 @@ def test_module_root_is_explicit_and_never_uses_host_import_path() -> None:
     assert module_name("elsewhere/target.py", "src") is None
     assert module_name("pkg/bad-name.py") is None
     assert module_name("__init__.py") is None
+
+
+@pytest.mark.parametrize(
+    "path,module,text",
+    [
+        ("use.py", "use", "import pkg.target\n"),
+        ("use.py", "use", "import pkg.target as t\nt.work()\n"),
+        ("use.py", "use", "from pkg import target\ntarget.work()\n"),
+        ("use.py", "use", "from pkg.target import work as run\nrun()\n"),
+        ("pkg/use.py", "pkg.use", "from . import target\n"),
+        ("pkg/use.py", "pkg.use", "from .target import (\n    work,\n)\n"),
+        ("pkg/target.py", "pkg.target", "def work(): work()\n"),
+        ("use.py", "use", "from pkg.target import \uff57ork\n\uff57ork()\n"),
+    ],
+)
+def test_screening_keeps_every_file_the_parser_would_match(
+    path: str, module: str, text: str
+) -> None:
+    assert syntax_references(
+        text, path=path, module=module, target_module="pkg.target", name="work"
+    )
+    assert mentions(text, mention_pattern("pkg.target", "work"))
+
+
+def test_screening_rules_out_only_whole_identifier_misses() -> None:
+    pattern = mention_pattern("pkg.target", "Worker.run")
+    assert mentions("Worker()", pattern) and mentions("import target", pattern)
+    assert not mentions("workers = targets.Workers()", pattern)
+    reexport = mention_pattern("pkg.api", "Worker", reexport=True)
+    assert mentions("from pkg.api import Worker", reexport)
+    assert not mentions("import pkg.api", reexport)

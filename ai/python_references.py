@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import re
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass
 
@@ -39,6 +40,25 @@ class SyntaxReference:
     end: int
 
 
+def mention_pattern(module: str, symbol: str, *, reexport: bool = False) -> re.Pattern[str]:
+    """Match text that could refer to a target; a file without a match cannot.
+
+    Every association `syntax_references` reports needs the symbol's first name or the module's
+    last segment as an identifier: absolute, relative, aliased, and package imports, and uses in
+    the defining module. Re-exports need the symbol itself, because importing a module that merely
+    also imports the target says nothing about the target.
+    """
+    names = {symbol.split(".")[0]} | (set() if reexport else {module.split(".")[-1]})
+    return re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, sorted(names))) + r")(?!\w)")
+
+
+def mentions(text: str, pattern: re.Pattern[str]) -> bool:
+    # Python compares identifiers after NFKC normalization, so the text must be compared that way.
+    return (
+        pattern.search(text if text.isascii() else unicodedata.normalize("NFKC", text)) is not None
+    )
+
+
 def _chain(node: ast.AST) -> tuple[str, ...]:
     parts = []
     while isinstance(node, ast.Attribute):
@@ -49,14 +69,30 @@ def _chain(node: ast.AST) -> tuple[str, ...]:
     return (node.id, *reversed(parts)) if isinstance(node, ast.Name) else ()
 
 
-def syntax_references(
-    text: str,
-    *,
-    path: str,
-    module: str,
-    target_module: str,
-    name: str,
-) -> list[SyntaxReference]:
+@dataclass(frozen=True)
+class ParsedPython:
+    """One bounded parse, reusable for every target checked against the same file."""
+
+    text: str
+    tree: ast.Module
+    nodes: list[ast.AST]
+    parents: dict[ast.AST, ast.AST]
+    lines: list[str]
+    offsets: list[int]
+
+    def span(self, node: ast.expr | ast.stmt) -> tuple[int, int]:
+        assert node.end_lineno is not None and node.end_col_offset is not None
+        return (
+            self._offset(node.lineno, node.col_offset),
+            self._offset(node.end_lineno, node.end_col_offset),
+        )
+
+    def _offset(self, line: int, column: int) -> int:
+        prefix = self.lines[line - 1].encode("utf-8")[:column]
+        return self.offsets[line - 1] + len(prefix.decode("utf-8"))
+
+
+def parse_python(text: str) -> ParsedPython:
     if len(text.encode("utf-8")) > MAX_SOURCE_BYTES:
         raise ReferencesCapacityError("Python source byte budget exceeded")
     if re.search(r"\r(?!\n)", text):
@@ -76,16 +112,26 @@ def syntax_references(
     offsets = [len(text) - len(parsed)]
     for line in lines:
         offsets.append(offsets[-1] + len(line) + 1)
+    return ParsedPython(text, tree, nodes, parents, lines, offsets)
 
-    def span(node: ast.expr | ast.stmt) -> tuple[int, int]:
-        assert node.end_lineno is not None and node.end_col_offset is not None
-        start = offsets[node.lineno - 1] + len(
-            lines[node.lineno - 1].encode("utf-8")[: node.col_offset].decode("utf-8")
-        )
-        end = offsets[node.end_lineno - 1] + len(
-            lines[node.end_lineno - 1].encode("utf-8")[: node.end_col_offset].decode("utf-8")
-        )
-        return start, end
+
+def syntax_references(
+    source: str | ParsedPython,
+    *,
+    path: str,
+    module: str,
+    target_module: str,
+    name: str,
+    limit: int = 64,
+) -> list[SyntaxReference]:
+    parsed = parse_python(source) if isinstance(source, str) else source
+    text, tree, nodes, parents, span = (
+        parsed.text,
+        parsed.tree,
+        parsed.nodes,
+        parsed.parents,
+        parsed.span,
+    )
 
     # Each expression maps to a textual import association, not a binding proof.
     expressions: dict[tuple[str, ...], ReferenceReason] = {}
@@ -146,7 +192,7 @@ def syntax_references(
                 result.append(SyntaxReference("import", "direct_import", text[lo:hi], lo, hi))
             else:
                 raise ReferencesCapacityError("import statement span budget exceeded")
-            if len(result) > 64:
+            if len(result) > limit:
                 raise ReferencesCapacityError("reference result budget exceeded")
     for node in nodes:
         if not isinstance(node, (ast.Name, ast.Attribute)) or not isinstance(node.ctx, ast.Load):
@@ -164,6 +210,6 @@ def syntax_references(
         if hi - lo > 1024:
             raise ReferencesCapacityError("reference expression span budget exceeded")
         result.append(SyntaxReference("load", reason, text[lo:hi], lo, hi))
-        if len(result) > 64:
+        if len(result) > limit:
             raise ReferencesCapacityError("reference result budget exceeded")
     return sorted(result, key=lambda r: (r.start, r.end, r.kind))

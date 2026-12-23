@@ -580,24 +580,59 @@ class ChunkRepository(ScopedRepository):
             stmt.order_by(Document.repository_path, Chunk.ordinal, Chunk.id).limit(limit)
         ).all()
 
-    def reference_candidates(
-        self,
-        knowledge_base_id: uuid.UUID,
-        source_id: uuid.UUID,
-    ) -> list[tuple[Chunk, Document, RepositorySnapshot]]:
-        """One current repository source, with an overflow sentinel instead of truncation."""
+    def reference_documents(
+        self, knowledge_base_id: uuid.UUID, source_id: uuid.UUID, *, limit: int
+    ) -> list[tuple[uuid.UUID, str, str, str | None, str]]:
+        """Python files of one current repository source that have indexed chunks.
+
+        Rows are (document ID, path, text, content SHA-256, commit), without chunk joins, so a
+        whole source can be screened before any chunk is materialized.
+        """
         stmt = (
             self._for_kb(knowledge_base_id)
-            .add_columns(Document, RepositorySnapshot)
             .where(
                 Source.id == source_id,
                 Source.type == "repository_snapshot",
                 func.lower(Document.repository_path).endswith(".py"),
             )
-            .order_by(Document.repository_path, Chunk.ordinal, Chunk.id)
-            .limit(257)
+            .with_only_columns(
+                Document.id,
+                Document.repository_path,
+                Document.text,
+                Document.content_sha256,
+                RepositorySnapshot.commit_sha,
+            )
+            .distinct()
+            .order_by(Document.repository_path, Document.id)
+            .limit(limit)
         )
-        return [(c, d, s) for c, d, s in self._session.execute(stmt)]
+        return [
+            (document_id, path or "", text or "", digest, commit)
+            for document_id, path, text, digest, commit in self._session.execute(stmt)
+        ]
+
+    def reference_candidates(
+        self,
+        knowledge_base_id: uuid.UUID,
+        source_id: uuid.UUID,
+        document_ids: Sequence[uuid.UUID],
+        *,
+        limit: int,
+    ) -> Sequence[Chunk]:
+        """Current chunks of selected files; pass one more than the budget to detect overflow."""
+        if not document_ids:
+            return []
+        stmt = (
+            self._for_kb(knowledge_base_id)
+            .where(
+                Source.id == source_id,
+                Source.type == "repository_snapshot",
+                Document.id.in_(list(document_ids)),
+            )
+            .order_by(Document.repository_path, Chunk.ordinal, Chunk.id)
+            .limit(limit)
+        )
+        return self._session.scalars(stmt).all()
 
     def code_search_candidates(
         self,
