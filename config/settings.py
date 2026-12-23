@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     # --- AI providers (MVP = local Ollama) ---
     ollama_base_url: str = Field(default="http://localhost:11434")
     llm_model: str = Field(default="qwen2.5:7b")
+    structured_output_enabled: bool = False
     llm_num_ctx: int = Field(default=8192)  # do NOT rely on Ollama's small default
     embed_model: str = Field(default="nomic-embed-text:latest")
     embed_dim: int = Field(default=768)

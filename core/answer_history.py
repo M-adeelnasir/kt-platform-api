@@ -17,6 +17,7 @@ class AnswerAssessment(BaseModel):
     model_config = ConfigDict(extra="forbid")
     contract_version: Literal["kt-answer-assessment-v1"]
     answer: GroundedAnswer
+    structured_output_requested: bool = False
     verification_enabled: bool
     generation_model: str
     nli_model: str | None

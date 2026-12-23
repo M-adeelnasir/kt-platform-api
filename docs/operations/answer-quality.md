@@ -87,3 +87,30 @@ review remain required.
 They are not an independently reviewed quality score. Larger independently labeled datasets,
 compound/adversarial claim review, and final acceptance remain open. Other deployment work is
 deferred while this answer-quality/developer-tool scope is integrated into the frontend.
+
+
+## Optional schema-constrained generation
+
+`STRUCTURED_OUTPUT_ENABLED=false` remains the product default. When explicitly enabled,
+Ollama receives the existing answer/claim Pydantic schema as its response format. The same
+strict answer parser, citation checks, and optional evidence verifier still run afterward.
+Adapters without the optional capability continue through their existing JSON-generation
+interface and strict downstream validation. Schema-capable service failures return temporary
+unavailability without an unchecked retry or a persisted answered result.
+
+New answer assessments record `structured_output_requested`; older assessments default to
+false. This indicates requested generation mode, not semantic support or proof that a legacy
+adapter enforced a schema. Keep independent answer/evidence review separate from format validity.
+
+For a matched development diagnostic, use the same capture controls plus `--structured-output`.
+`--question-id` can select an explicit development-only subset; reserved test IDs are rejected.
+Compare the recorded runs with:
+
+```powershell
+uv run --no-sync python -m evals.answer_quality_compare --baseline baseline.json --candidate schema-run.json --output comparison.json
+```
+
+The comparator rejects changed model digest, inference budgets, questions, expected labels,
+or exact context. It reports schema validity and answer/abstention counts separately from
+support quality. Request times are diagnostics; cache state and run order do not establish
+a controlled latency comparison. See [ADR 0014](../engineering/decisions/0014-structured-output-generation.md).
