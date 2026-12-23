@@ -65,7 +65,8 @@ comparison stays off, with the evidence kept.
 3. **Benchmark size.** Grow to 100–150 independently reviewed questions across more repositories.
 4. **Answer quality.** No completed full-answer run has produced answered development questions yet.
    See [answer quality](../operations/answer-quality.md).
-5. **Query handling.** Queries keep their identifiers but are not rewritten or decomposed.
-6. **End-to-end latency.** Retrieval is measured on PostgreSQL; generation and hosted vector-service
-   latency under load are not.
+5. **Vague and follow-up questions.** Six query transforms did not improve complete questions
+   ([ADR 0019](decisions/0019-query-handling-study.md)). The benchmark needs vague and follow-up ones.
+6. **End-to-end latency.** Retrieval is measured on PostgreSQL. `evals.answer_latency` measures full
+   answers through a running API; no result is recorded yet.
 7. **Deployment.** External identity, application database rollout, and service deadlines.

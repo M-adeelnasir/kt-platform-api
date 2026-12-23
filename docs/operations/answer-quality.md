@@ -24,6 +24,18 @@ Migration `e4f5a6b7c8d9` adds nullable QA assessment/revision fields and develop
 Apply it to the intended application database before using these endpoints. The automated
 PostgreSQL gate verifies the real upgrade and assessment publication on a separate database.
 
+## Full-answer latency
+
+With the API and model running, time complete `/ask` requests, one question per line:
+
+```powershell
+uv run python -m evals.answer_latency --kb-id KB-UUID --questions questions.txt --output latency.json
+```
+
+It reports p50 and p95 for answered requests, the first request separately, and counts abstentions and
+failures without adding them to answered times. Each question is saved in answer history. Use at least
+20 questions: with fewer, p95 is simply the slowest one.
+
 ## Full-answer evaluation
 
 The new runner retrieves frozen repository passages with the shared lexical engine and calls
