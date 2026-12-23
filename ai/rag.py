@@ -25,13 +25,20 @@ from ai.context import (
 )
 from ai.lexical import BM25Index, LexicalRecord
 from ai.lexical_cache import LexicalIndexKey
+from ai.llm import generate_contract
 from ai.providers import get_embedder, get_lexical_cache, get_llm, get_nli, get_reranker
 from ai.reranker import RerankingError, rerank_candidates
 from ai.retrieval import RetrievalCapacityError, RetrievalMode, retrieve_candidates
 from ai.source_facts import MAX_CATALOGUE_BYTES, MAX_FACTS
 from ai.telemetry import count, stage, traced
 from ai.types import Citation, GroundedAnswer, LLMMessage, SourceFact, SourceReference
-from ai.verification import CLAIM_PROMPT, SOURCE_FACT_PROMPT, VerificationPolicy, verify_claims
+from ai.verification import (
+    CLAIM_PROMPT,
+    SOURCE_FACT_PROMPT,
+    ClaimsPayload,
+    VerificationPolicy,
+    verify_claims,
+)
 from config import get_settings
 from core.provenance import ProvenanceError, verified_sources
 from core.source_facts import source_fact_catalogues
@@ -426,7 +433,13 @@ def generate_grounded_answer(
         ),
     ]
     with stage("llm"):
-        raw = get_llm().generate(messages, json_mode=True, temperature=0.0)
+        payload = ClaimsPayload if verifier is not None else _AnswerPayload
+        raw = generate_contract(
+            get_llm(),
+            messages,
+            schema=payload.model_json_schema() if settings.structured_output_enabled else None,
+            temperature=0.0,
+        )
     if verifier is not None:
         return verify_claims(
             raw.text,
@@ -562,6 +575,7 @@ def _log(
             "contract_version": "kt-answer-assessment-v1",
             "answer": result.model_dump(mode="json"),
             "verification_enabled": settings.verification_enabled,
+            "structured_output_requested": settings.structured_output_enabled,
             "generation_model": settings.llm_model,
             "nli_model": MODEL_ID if settings.verification_enabled else None,
             "nli_revision": MODEL_REVISION if settings.verification_enabled else None,

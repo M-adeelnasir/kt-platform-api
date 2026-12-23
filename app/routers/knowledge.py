@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from ai.code_search_types import CodeSearchRequest, CodeSearchResult
 from ai.developer_search_types import DeveloperSearchPage, DeveloperSearchRequest
+from ai.llm import GenerationError
 from ai.nli import VerificationError
 from ai.rag import answer_question
 from ai.reference_types import ReferenceSearchResult, ReferenceTarget
@@ -136,6 +137,11 @@ def ask(
         return answer_question(
             session, workspace=ctx.workspace, knowledge_base_id=kb_id, question=body.question
         )
+    except GenerationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The answer model is temporarily unavailable.",
+        ) from exc
     except (RetrievalCapacityError, RerankingError, ProvenanceError, VerificationError) as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

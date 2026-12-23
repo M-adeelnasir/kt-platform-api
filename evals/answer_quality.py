@@ -116,6 +116,7 @@ def capture(
     progress: Callable[[str], None] | None = None,
     raw_result: Callable[[], LLMResult | None] | None = None,
     max_consecutive_failures: int = 3,
+    question_ids: set[str] | None = None,
 ) -> AnswerRun:
     if not 1 <= top_k <= 10:
         raise ValueError("answer evaluation top_k must be between 1 and 10")
@@ -126,7 +127,12 @@ def capture(
     index = BM25Index("answers", [LexicalRecord(p.passage_id, p.text, {}) for p in passages])
     rows = []
     failures = 0
-    for question in (q for q in dataset.questions if q.split == "dev"):
+    questions = [q for q in dataset.questions if q.split == "dev"]
+    if question_ids is not None:
+        if not question_ids or not question_ids <= {q.question_id for q in questions}:
+            raise ValueError("question IDs must be a nonempty development-only selection")
+        questions = [q for q in questions if q.question_id in question_ids]
+    for question in questions:
         if progress is not None:
             progress(question.question_id)
         started = perf_counter()
@@ -326,6 +332,8 @@ def main(argv: list[str] | None = None) -> int:
     record.add_argument("--output", type=Path, required=True)
     record.add_argument("--review-template", type=Path, required=True)
     record.add_argument("--top-k", type=int, default=5)
+    record.add_argument("--question-id", action="append")
+    record.add_argument("--structured-output", action="store_true")
     record.add_argument(
         "--model", help="evaluation override; production configuration is unchanged"
     )
@@ -364,7 +372,13 @@ def main(argv: list[str] | None = None) -> int:
             recorder.last = None
             return generate_grounded_answer(question, context)
 
-        with patch("ai.rag.get_llm", return_value=recorder):
+        run_settings = settings.model_copy(
+            update={"structured_output_enabled": args.structured_output}
+        )
+        with (
+            patch("ai.rag.get_llm", return_value=recorder),
+            patch("ai.rag.get_settings", return_value=run_settings),
+        ):
             run = capture(
                 load_dataset(args.dataset),
                 generator=recorded_generator,
@@ -372,6 +386,7 @@ def main(argv: list[str] | None = None) -> int:
                 progress=lambda qid: print(f"Answer evaluation: {qid}", flush=True),
                 raw_result=lambda: recorder.last,
                 max_consecutive_failures=args.max_consecutive_failures,
+                question_ids=set(args.question_id) if args.question_id else None,
             )
         if before != implementation_hash(Path(__file__).resolve().parents[1]) or digest != _digest(
             settings.ollama_base_url, model_name
@@ -383,6 +398,7 @@ def main(argv: list[str] | None = None) -> int:
             "temperature": 0.0,
             "num_ctx": settings.llm_num_ctx,
             "verification_enabled": False,
+            "structured_output_requested": args.structured_output,
             "top_k": args.top_k,
             "max_output_tokens": args.max_output_tokens,
             "timeout_seconds": args.timeout_seconds,
