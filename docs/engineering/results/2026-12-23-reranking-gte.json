@@ -1,0 +1,965 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-23T19:58:42.178518+00:00",
+  "split": "dev",
+  "review_status": "agent_checked_human_review_pending",
+  "dataset_sha256": "1ead3f0647ca6a6cb3590a375fc6732b387c5e5466fb2287a1d3da86e51c06a8",
+  "pool_artifact": "2026-12-19-reranking-dev-k5-pools.json",
+  "pool_sha256": "7332b4bd831c562d6eb5ceb681b3cbf00a625e10f77a07a97ca22a4cdd02649a",
+  "model_id": "Alibaba-NLP/gte-reranker-modernbert-base",
+  "model_revision": "f7481e6055501a30fb19d090657df9ec1f79ab2c",
+  "asset_hashes": {
+    "config.json": "c9316ff715158502dad782f35454eee18de984160618dc30afe7508feb46b7ce",
+    "tokenizer.json": "2aea6ff4701d063e7e029b6be695a1659f2caaa2ae4fb0e8b18285818271becd",
+    "onnx/model.onnx": "c6d3226502addbcd4d2cf273802957ebf8a2a6bf94037dcb9b1d95bfc01e5d93"
+  },
+  "depths": [
+    10,
+    20,
+    40
+  ],
+  "rank_constant": 60,
+  "runtime": "openvino",
+  "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+  "intra_op_threads": 2,
+  "methods": {
+    "hybrid": {
+      "questions": 24,
+      "scored_questions": 20,
+      "unanswerable_excluded": 4,
+      "passage_recall_at_k": 0.875,
+      "passage_precision_at_k": 0.22000000000000003,
+      "passage_mrr_at_k": 0.8375,
+      "passage_ndcg_at_k": 0.8100870543065056,
+      "evidence_coverage_at_k": 0.8833333333333334,
+      "unjudged_result_slots": 98,
+      "retrieval_p50_ms": 62.46595014818013,
+      "retrieval_p95_ms": 72.90069991722703
+    },
+    "cross_encoder@10": {
+      "questions": 24,
+      "scored_questions": 20,
+      "unanswerable_excluded": 4,
+      "passage_recall_at_k": 0.875,
+      "passage_precision_at_k": 0.22000000000000003,
+      "passage_mrr_at_k": 0.8791666666666667,
+      "passage_ndcg_at_k": 0.8451463194940528,
+      "evidence_coverage_at_k": 0.8833333333333334,
+      "unjudged_result_slots": 98,
+      "retrieval_p50_ms": 62.46595014818013,
+      "retrieval_p95_ms": 72.90069991722703
+    },
+    "fused_ties_by_retrieval@10": {
+      "questions": 24,
+      "scored_questions": 20,
+      "unanswerable_excluded": 4,
+      "passage_recall_at_k": 0.875,
+      "passage_precision_at_k": 0.22000000000000003,
+      "passage_mrr_at_k": 0.8416666666666666,
+      "passage_ndcg_at_k": 0.8206393143431508,
+      "evidence_coverage_at_k": 0.8833333333333334,
+      "unjudged_result_slots": 98,
+      "retrieval_p50_ms": 62.46595014818013,
+      "retrieval_p95_ms": 72.90069991722703
+    },
+    "fused_ties_by_model@10": {
+      "questions": 24,
+      "scored_questions": 20,
+      "unanswerable_excluded": 4,
+      "passage_recall_at_k": 0.875,
+      "passage_precision_at_k": 0.22000000000000003,
+      "passage_mrr_at_k": 0.8833333333333334,
+      "passage_ndcg_at_k": 0.8509998513074324,
+      "evidence_coverage_at_k": 0.8833333333333334,
+      "unjudged_result_slots": 98,
+      "retrieval_p50_ms": 62.46595014818013,
+      "retrieval_p95_ms": 72.90069991722703
+    },
+    "cross_encoder@20": {
+      "questions": 24,
+      "scored_questions": 20,
+      "unanswerable_excluded": 4,
+      "passage_recall_at_k": 0.875,
+      "passage_precision_at_k": 0.22000000000000003,
+      "passage_mrr_at_k": 0.8724999999999999,
+      "passage_ndcg_at_k": 0.83948895985578,
+      "evidence_coverage_at_k": 0.8833333333333334,
+      "unjudged_result_slots": 98,
+      "retrieval_p50_ms": 62.46595014818013,
+      "retrieval_p95_ms": 72.90069991722703
+    },
+    "fused_ties_by_retrieval@20": {
+      "questions": 24,
+      "scored_questions": 20,
+      "unanswerable_excluded": 4,
+      "passage_recall_at_k": 0.875,
+      "passage_precision_at_k": 0.22000000000000003,
+      "passage_mrr_at_k": 0.8333333333333334,
+      "passage_ndcg_at_k": 0.8157194274901196,
+      "evidence_coverage_at_k": 0.8833333333333334,
+      "unjudged_result_slots": 98,
+      "retrieval_p50_ms": 62.46595014818013,
+      "retrieval_p95_ms": 72.90069991722703
+    },
+    "fused_ties_by_model@20": {
+      "questions": 24,
+      "scored_questions": 20,
+      "unanswerable_excluded": 4,
+      "passage_recall_at_k": 0.875,
+      "passage_precision_at_k": 0.22000000000000003,
+      "passage_mrr_at_k": 0.8833333333333334,
+      "passage_ndcg_at_k": 0.8526264521329738,
+      "evidence_coverage_at_k": 0.8833333333333334,
+      "unjudged_result_slots": 98,
+      "retrieval_p50_ms": 62.46595014818013,
+      "retrieval_p95_ms": 72.90069991722703
+    },
+    "cross_encoder@40": {
+      "questions": 24,
+      "scored_questions": 20,
+      "unanswerable_excluded": 4,
+      "passage_recall_at_k": 0.875,
+      "passage_precision_at_k": 0.23000000000000004,
+      "passage_mrr_at_k": 0.8875,
+      "passage_ndcg_at_k": 0.8463742486651846,
+      "evidence_coverage_at_k": 0.8833333333333334,
+      "unjudged_result_slots": 97,
+      "retrieval_p50_ms": 62.46595014818013,
+      "retrieval_p95_ms": 72.90069991722703
+    },
+    "fused_ties_by_retrieval@40": {
+      "questions": 24,
+      "scored_questions": 20,
+      "unanswerable_excluded": 4,
+      "passage_recall_at_k": 0.875,
+      "passage_precision_at_k": 0.22000000000000003,
+      "passage_mrr_at_k": 0.8333333333333334,
+      "passage_ndcg_at_k": 0.8157194274901196,
+      "evidence_coverage_at_k": 0.8833333333333334,
+      "unjudged_result_slots": 98,
+      "retrieval_p50_ms": 62.46595014818013,
+      "retrieval_p95_ms": 72.90069991722703
+    },
+    "fused_ties_by_model@40": {
+      "questions": 24,
+      "scored_questions": 20,
+      "unanswerable_excluded": 4,
+      "passage_recall_at_k": 0.875,
+      "passage_precision_at_k": 0.22000000000000003,
+      "passage_mrr_at_k": 0.8833333333333334,
+      "passage_ndcg_at_k": 0.8526264521329738,
+      "evidence_coverage_at_k": 0.8833333333333334,
+      "unjudged_result_slots": 98,
+      "retrieval_p50_ms": 62.46595014818013,
+      "retrieval_p95_ms": 72.90069991722703
+    }
+  },
+  "paired_vs_hybrid": {
+    "cross_encoder@10": {
+      "scored_pairs": 20,
+      "mean_ndcg_delta": 0.03505926518754727,
+      "wins": 5,
+      "losses": 1,
+      "ties": 14,
+      "per_question": [
+        {
+          "question_id": "kt-001",
+          "ndcg_delta": -0.5693234419266069
+        },
+        {
+          "question_id": "kt-002",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-003",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-004",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-005",
+          "ndcg_delta": 0.06932344192660689
+        },
+        {
+          "question_id": "kt-007",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-008",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-009",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-010",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-011",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-013",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-014",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-015",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-016",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-017",
+          "ndcg_delta": 0.0939745644653176
+        },
+        {
+          "question_id": "kt-019",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-020",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-022",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-023",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-024",
+          "ndcg_delta": 0.0
+        }
+      ]
+    },
+    "fused_ties_by_retrieval@10": {
+      "scored_pairs": 20,
+      "mean_ndcg_delta": 0.010552260036645316,
+      "wins": 4,
+      "losses": 1,
+      "ties": 15,
+      "per_question": [
+        {
+          "question_id": "kt-001",
+          "ndcg_delta": -0.3690702464285426
+        },
+        {
+          "question_id": "kt-002",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-003",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-004",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-005",
+          "ndcg_delta": 0.06932344192660689
+        },
+        {
+          "question_id": "kt-007",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-008",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-009",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-010",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-011",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-013",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-014",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-015",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-016",
+          "ndcg_delta": 0.08027921085181244
+        },
+        {
+          "question_id": "kt-017",
+          "ndcg_delta": 0.061442547954487
+        },
+        {
+          "question_id": "kt-019",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-020",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-022",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-023",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-024",
+          "ndcg_delta": 0.0
+        }
+      ]
+    },
+    "fused_ties_by_model@10": {
+      "scored_pairs": 20,
+      "mean_ndcg_delta": 0.040912797000926704,
+      "wins": 6,
+      "losses": 1,
+      "ties": 13,
+      "per_question": [
+        {
+          "question_id": "kt-001",
+          "ndcg_delta": -0.5
+        },
+        {
+          "question_id": "kt-002",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-003",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-004",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-005",
+          "ndcg_delta": 0.06932344192660689
+        },
+        {
+          "question_id": "kt-007",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-008",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-009",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-010",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-011",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-013",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-014",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-015",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-016",
+          "ndcg_delta": 0.08027921085181244
+        },
+        {
+          "question_id": "kt-017",
+          "ndcg_delta": 0.061442547954487
+        },
+        {
+          "question_id": "kt-019",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-020",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-022",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-023",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-024",
+          "ndcg_delta": 0.0
+        }
+      ]
+    },
+    "cross_encoder@20": {
+      "scored_pairs": 20,
+      "mean_ndcg_delta": 0.029401905549274347,
+      "wins": 4,
+      "losses": 1,
+      "ties": 15,
+      "per_question": [
+        {
+          "question_id": "kt-001",
+          "ndcg_delta": -0.6131471927654584
+        },
+        {
+          "question_id": "kt-002",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-003",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-004",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-005",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-007",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-008",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-009",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-010",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-011",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-013",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-014",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-015",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-016",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-017",
+          "ndcg_delta": 0.0939745644653176
+        },
+        {
+          "question_id": "kt-019",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-020",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-022",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-023",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-024",
+          "ndcg_delta": 0.0
+        }
+      ]
+    },
+    "fused_ties_by_retrieval@20": {
+      "scored_pairs": 20,
+      "mean_ndcg_delta": 0.005632373183613976,
+      "wins": 4,
+      "losses": 1,
+      "ties": 15,
+      "per_question": [
+        {
+          "question_id": "kt-001",
+          "ndcg_delta": -0.5
+        },
+        {
+          "question_id": "kt-002",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-003",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-004",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-005",
+          "ndcg_delta": 0.06932344192660689
+        },
+        {
+          "question_id": "kt-007",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-008",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-009",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-010",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-011",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-013",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-014",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-015",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-016",
+          "ndcg_delta": 0.08027921085181244
+        },
+        {
+          "question_id": "kt-017",
+          "ndcg_delta": 0.0939745644653176
+        },
+        {
+          "question_id": "kt-019",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-020",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-022",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-023",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-024",
+          "ndcg_delta": 0.0
+        }
+      ]
+    },
+    "fused_ties_by_model@20": {
+      "scored_pairs": 20,
+      "mean_ndcg_delta": 0.042539397826468234,
+      "wins": 6,
+      "losses": 1,
+      "ties": 13,
+      "per_question": [
+        {
+          "question_id": "kt-001",
+          "ndcg_delta": -0.5
+        },
+        {
+          "question_id": "kt-002",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-003",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-004",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-005",
+          "ndcg_delta": 0.06932344192660689
+        },
+        {
+          "question_id": "kt-007",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-008",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-009",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-010",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-011",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-013",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-014",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-015",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-016",
+          "ndcg_delta": 0.08027921085181244
+        },
+        {
+          "question_id": "kt-017",
+          "ndcg_delta": 0.0939745644653176
+        },
+        {
+          "question_id": "kt-019",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-020",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-022",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-023",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-024",
+          "ndcg_delta": 0.0
+        }
+      ]
+    },
+    "cross_encoder@40": {
+      "scored_pairs": 20,
+      "mean_ndcg_delta": 0.03628719435867901,
+      "wins": 6,
+      "losses": 1,
+      "ties": 13,
+      "per_question": [
+        {
+          "question_id": "kt-001",
+          "ndcg_delta": -1.0
+        },
+        {
+          "question_id": "kt-002",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-003",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-004",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-005",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-007",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-008",
+          "ndcg_delta": 0.13770577618809332
+        },
+        {
+          "question_id": "kt-009",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-010",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-011",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-013",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-014",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-015",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-016",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-017",
+          "ndcg_delta": 0.0939745644653176
+        },
+        {
+          "question_id": "kt-019",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-020",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-022",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-023",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-024",
+          "ndcg_delta": 0.3868528072345416
+        }
+      ]
+    },
+    "fused_ties_by_retrieval@40": {
+      "scored_pairs": 20,
+      "mean_ndcg_delta": 0.005632373183613976,
+      "wins": 4,
+      "losses": 1,
+      "ties": 15,
+      "per_question": [
+        {
+          "question_id": "kt-001",
+          "ndcg_delta": -0.5
+        },
+        {
+          "question_id": "kt-002",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-003",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-004",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-005",
+          "ndcg_delta": 0.06932344192660689
+        },
+        {
+          "question_id": "kt-007",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-008",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-009",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-010",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-011",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-013",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-014",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-015",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-016",
+          "ndcg_delta": 0.08027921085181244
+        },
+        {
+          "question_id": "kt-017",
+          "ndcg_delta": 0.0939745644653176
+        },
+        {
+          "question_id": "kt-019",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-020",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-022",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-023",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-024",
+          "ndcg_delta": 0.0
+        }
+      ]
+    },
+    "fused_ties_by_model@40": {
+      "scored_pairs": 20,
+      "mean_ndcg_delta": 0.042539397826468234,
+      "wins": 6,
+      "losses": 1,
+      "ties": 13,
+      "per_question": [
+        {
+          "question_id": "kt-001",
+          "ndcg_delta": -0.5
+        },
+        {
+          "question_id": "kt-002",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-003",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-004",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-005",
+          "ndcg_delta": 0.06932344192660689
+        },
+        {
+          "question_id": "kt-007",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-008",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-009",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-010",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-011",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-013",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-014",
+          "ndcg_delta": 0.3690702464285426
+        },
+        {
+          "question_id": "kt-015",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-016",
+          "ndcg_delta": 0.08027921085181244
+        },
+        {
+          "question_id": "kt-017",
+          "ndcg_delta": 0.0939745644653176
+        },
+        {
+          "question_id": "kt-019",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-020",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-022",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-023",
+          "ndcg_delta": 0.0
+        },
+        {
+          "question_id": "kt-024",
+          "ndcg_delta": 0.0
+        }
+      ]
+    }
+  },
+  "rerank_ms_median": {
+    "10": 4514.395377000255,
+    "20": 8925.632647999919,
+    "40": 17754.223914500017
+  }
+}

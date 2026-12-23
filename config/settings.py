@@ -83,9 +83,11 @@ class Settings(BaseSettings):
     context_max_parent_children: int = Field(default=64, ge=2, le=128)
     repository_max_active_sources: int = Field(default=8, ge=1, le=32)
     rerank_enabled: bool = False
-    rerank_model_path: str = ".models/reranker/minilm-l6-v2"
-    rerank_candidate_k: int = Field(default=40, ge=8, le=200)
-    rerank_batch_size: int = Field(default=8, ge=1, le=32)
+    # The manifest in this directory selects one of the reviewed models in ai/reranker.py.
+    rerank_model_path: str = ".models/reranker/gte-modernbert-base"
+    rerank_runtime: Literal["onnxruntime", "openvino"] = "openvino"
+    rerank_candidate_k: int = Field(default=10, ge=8, le=200)
+    rerank_batch_size: int = Field(default=1, ge=1, le=32)
     rerank_threads: int = Field(default=2, ge=1, le=8)
     rerank_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
     verification_enabled: bool = False

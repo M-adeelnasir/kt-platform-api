@@ -1,5 +1,9 @@
 # Rerank a fixed candidate pool
 
+> This document records the original MiniLM experiment. The current model, runtime, and settings are
+> in [ADR 0017](decisions/0017-reranker-selection.md). To replay this one, prepare it with
+> `--model minilm-l6-v2` and pass its path explicitly.
+
 Milestone 4. Updated: 2026-12-19.
 
 A bi-encoder embeds the query and each passage independently. A cross-encoder reads a
@@ -80,7 +84,7 @@ From the repository root:
 
 ```powershell
 uv sync --extra rerank
-uv run --extra rerank python -m scripts.prepare_reranker
+uv run --extra rerank python -m scripts.prepare_reranker --model minilm-l6-v2
 uv run --extra rerank python -m evals.reranking --output rerank-dev.json
 uv run --extra rerank python -m evals.reranking --pools rerank-dev-pools.json --output rerank-replay.json
 uv run --extra rerank pytest -q

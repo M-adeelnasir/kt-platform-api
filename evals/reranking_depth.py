@@ -15,7 +15,7 @@ from pathlib import Path
 from statistics import median
 from time import perf_counter
 
-from ai.reranker import MODEL_ID, MODEL_REVISION, OnnxCrossEncoder, Reranker
+from ai.reranker import OnnxCrossEncoder, Reranker, RerankLimits
 from evals.developer import DEFAULT_DATASET, DeveloperResult, score_question, summarize
 from evals.developer_dataset import DeveloperDataset, build_passages, sha256
 from evals.hybrid import quality_changes
@@ -88,6 +88,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pools", type=Path, default=DEFAULT_POOLS)
     parser.add_argument("--model-path", type=Path, default=Path(".models/reranker/minilm-l6-v2"))
+    parser.add_argument("--runtime", choices=("onnxruntime", "openvino"), default="onnxruntime")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     raw = DEFAULT_DATASET.read_text(encoding="utf-8")
@@ -95,7 +96,10 @@ def main() -> None:
     pool_raw = args.pools.read_text(encoding="utf-8")
     pools = FrozenPools.model_validate_json(pool_raw)
     validate_pools(pools, dataset, sha256(raw))
-    reranker = OnnxCrossEncoder(args.model_path)
+    # Slow models still finish the study; the live path keeps its own deadline.
+    reranker = OnnxCrossEncoder(
+        args.model_path, runtime=args.runtime, limits=RerankLimits(timeout_seconds=600)
+    )
     payload = {
         "schema_version": 1,
         "generated_at": datetime.now(UTC).isoformat(),
@@ -104,11 +108,12 @@ def main() -> None:
         "dataset_sha256": sha256(raw),
         "pool_artifact": args.pools.name,
         "pool_sha256": sha256(pool_raw),
-        "model_id": MODEL_ID,
-        "model_revision": MODEL_REVISION,
+        "model_id": reranker.spec.model_id,
+        "model_revision": reranker.spec.revision,
         "asset_hashes": reranker.asset_hashes,
         "depths": DEPTHS,
         "rank_constant": RANK_CONSTANT,
+        "runtime": args.runtime,
         "platform": platform.platform(),
         "intra_op_threads": 2,
         **evaluate(dataset, pools, reranker),

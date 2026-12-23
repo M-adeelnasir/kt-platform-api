@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 import threading
 from dataclasses import replace
 from pathlib import Path
@@ -14,11 +16,12 @@ from pydantic import ValidationError
 
 from ai.reranker import (
     MODEL_FILES,
-    MODEL_ID,
-    MODEL_REVISION,
+    SPECS,
     OnnxCrossEncoder,
     RerankingError,
     RerankLimits,
+    _OnnxRuntimeModel,
+    _OpenVinoModel,
     file_sha256,
     rerank_candidates,
     token_windows,
@@ -77,17 +80,25 @@ def test_provider_failure_has_explicit_reranking_error() -> None:
         rerank_candidates("q", [VectorMatch("a", 1, {})], {"a": "text"}, provider, top_k=1)
 
 
-def test_assets_reject_tampering_wrong_revision_and_unexpected_paths(tmp_path: Path) -> None:
+def test_assets_reject_tampering_wrong_revision_and_unexpected_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     hashes = {}
     for name in MODEL_FILES:
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(name, encoding="utf-8")
         hashes[name] = file_sha256(path)
-    manifest = {"model_id": MODEL_ID, "revision": MODEL_REVISION, "files": hashes}
+    real = SPECS["gte-modernbert-base"]
+    manifest = {"model_id": real.model_id, "revision": real.revision, "files": hashes}
     manifest_path = tmp_path / "manifest.json"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    assert verify_assets(tmp_path) == hashes
+    # A self-consistent manifest cannot vouch for weights that were never reviewed.
+    with pytest.raises(RerankingError):
+        verify_assets(tmp_path)
+    spec = replace(real, model_sha256=hashes["onnx/model.onnx"])
+    monkeypatch.setitem(SPECS, spec.name, spec)
+    assert verify_assets(tmp_path) == (spec, hashes)
     for key, value in [("revision", "moving-main"), ("files", {"../outside": "hash"})]:
         manifest_path.write_text(json.dumps({**manifest, key: value}), encoding="utf-8")
         with pytest.raises(RerankingError, match="missing or invalid"):
@@ -96,6 +107,11 @@ def test_assets_reject_tampering_wrong_revision_and_unexpected_paths(tmp_path: P
     (tmp_path / "tokenizer.json").write_text("changed", encoding="utf-8")
     with pytest.raises(RerankingError):
         verify_assets(tmp_path)
+
+
+def fake_runtime(model: OnnxCrossEncoder) -> _OnnxRuntimeModel:
+    assert isinstance(model._model, _OnnxRuntimeModel)
+    return model._model
 
 
 def fake_encoder() -> OnnxCrossEncoder:
@@ -111,8 +127,9 @@ def fake_encoder() -> OnnxCrossEncoder:
             "short": [9],
         }[text]
     )
-    model._ort = Mock()
-    model._session = Mock()
+    runtime = _OnnxRuntimeModel.__new__(_OnnxRuntimeModel)
+    runtime._ort, runtime._session = Mock(), Mock()
+    model._model = runtime
     model._statistics = threading.local()
     model._lock = threading.Lock()
     return model
@@ -121,7 +138,8 @@ def fake_encoder() -> OnnxCrossEncoder:
 def test_pair_construction_padding_and_late_window_max_aggregation() -> None:
     np = pytest.importorskip("numpy")
     model = fake_encoder()
-    session = model._session
+    model.limits = replace(model.limits, batch_size=8)
+    session = fake_runtime(model)._session
     assert isinstance(session, Mock)
     session.run.return_value = [np.array([[1.0], [9.0], [3.0]])]
     assert model.score("query", ["long", "short"]) == [9.0, 3.0]
@@ -140,7 +158,7 @@ def test_pair_construction_padding_and_late_window_max_aggregation() -> None:
 def test_inference_limits_fail_without_partial_results(case: str) -> None:
     np = pytest.importorskip("numpy")
     model = fake_encoder()
-    session = model._session
+    session = fake_runtime(model)._session
     assert isinstance(session, Mock)
     session.run.return_value = [np.array([[float("nan")]])]
     if case == "query":
@@ -170,10 +188,10 @@ def test_slow_inference_requests_cancellation_and_returns_no_partial_scores() ->
     np = pytest.importorskip("numpy")
     model = fake_encoder()
     model.limits = replace(model.limits, timeout_seconds=0.01)
-    session = model._session
+    session = fake_runtime(model)._session
     assert isinstance(session, Mock)
     options = Mock(terminate=False)
-    model._ort.RunOptions = Mock(return_value=options)
+    fake_runtime(model)._ort.RunOptions = Mock(return_value=options)
 
     def run(*args: object, **kwargs: object) -> list[object]:
         # Bound the test itself even if cancellation never fires.
@@ -188,6 +206,43 @@ def test_slow_inference_requests_cancellation_and_returns_no_partial_scores() ->
         model.score("query", ["short"])
 
 
+def test_long_context_model_reads_a_passage_whole_without_token_types() -> None:
+    np = pytest.importorskip("numpy")
+    model = fake_encoder()
+    model.spec = SPECS["gte-modernbert-base"]
+    session = fake_runtime(model)._session
+    session.run.return_value = [np.array([[2.0]])]
+    assert model.score("query", ["long"]) == [2.0]
+    feeds = session.run.call_args.args[1]
+    assert set(feeds) == {"input_ids", "attention_mask"}
+    assert feeds["input_ids"].shape == (1, 605)
+
+
+def test_openvino_import_sends_no_telemetry() -> None:
+    pytest.importorskip("tokenizers")
+    code = (
+        "import sys; from pathlib import Path; from ai.reranker import _OpenVinoModel\n"
+        "try: _OpenVinoModel(Path('missing.onnx'), 1)\n"
+        "except ImportError: sys.exit(3)\n"
+        "except Exception: pass\n"
+        "assert not any(n.startswith('openvino_telemetry.') for n in sys.modules)"
+    )
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    if done.returncode == 3:
+        pytest.skip("openvino is not installed")
+    assert done.returncode == 0, done.stderr
+
+
+def test_openvino_deadline_cancels_the_request() -> None:
+    model = _OpenVinoModel.__new__(_OpenVinoModel)
+    model._request = Mock()
+    model._request.wait_for.return_value = False
+    with pytest.raises(RerankingError, match="deadline"):
+        model.run({}, 0.5)
+    model._request.wait_for.assert_called_once_with(500)
+    model._request.cancel.assert_called_once()
+
+
 def test_hybrid_configuration_rejects_insufficient_candidate_branch_budget() -> None:
     with pytest.raises(ValidationError, match="branch budget"):
-        Settings(retrieval_mode="hybrid", rerank_enabled=True, retrieval_candidate_k=8)
+        Settings(retrieval_mode="hybrid", rerank_enabled=True, retrieval_candidate_k=9)

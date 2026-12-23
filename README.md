@@ -99,10 +99,11 @@ the new model has the same vector dimension.
 | Dense only | 0.708 | 0.643 | 0.618 |
 | BM25 only | 0.850 | 0.773 | 0.748 |
 | **Hybrid (default)** | **0.875** | **0.838** | **0.810** |
-| Hybrid + MiniLM cross-encoder | 0.925 | 0.735 | 0.770 |
+| Hybrid + GTE cross-encoder, top 10 (optional) | 0.875 | 0.879 | 0.845 |
 
-The cross-encoder finds more evidence but orders it worse and takes seconds per question, so it
-stays off. Labels are agent-assisted and not yet independently reviewed. See
+Reranking improves the order of the results and costs about 4.5 s per question on two CPU cores, so it
+is opt-in. It was chosen from six measured models; three of them made ranking worse. See
+[ADR 0017](docs/engineering/decisions/0017-reranker-selection.md). Labels are agent-assisted and not yet independently reviewed. See
 [ADR 0016](docs/engineering/decisions/0016-hybrid-retrieval-default.md) for latency and method, and
 the [engineering overview](docs/engineering/README.md) for every stage and what remains open.
 

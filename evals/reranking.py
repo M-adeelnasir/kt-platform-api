@@ -22,8 +22,6 @@ from ollama import ResponseError
 from pydantic import BaseModel, ConfigDict, Field
 
 from ai.reranker import (
-    MODEL_ID,
-    MODEL_REVISION,
     OnnxCrossEncoder,
     Reranker,
     RerankingError,
@@ -220,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
         if (
             implementation != _implementation_hash(root)
             or raw != args.dataset.read_text(encoding="utf-8")
-            or reranker.asset_hashes != verify_assets(args.model_path)
+            or reranker.asset_hashes != verify_assets(args.model_path)[1]
         ):
             raise ValueError("implementation, dataset, or model assets changed during experiment")
         payload = {
@@ -234,8 +232,8 @@ def main(argv: list[str] | None = None) -> int:
             "pool_sha256": sha256(pool_raw),
             "top_k": args.top_k,
             "candidate_k": pools.candidate_k,
-            "model_id": MODEL_ID,
-            "model_revision": MODEL_REVISION,
+            "model_id": reranker.spec.model_id,
+            "model_revision": reranker.spec.revision,
             "asset_hashes": reranker.asset_hashes,
             "limits": asdict(reranker.limits),
             "provider": "CPUExecutionProvider",

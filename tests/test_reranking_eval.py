@@ -8,7 +8,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from ai.reranker import RerankLimits
+from ai.reranker import SPECS, RerankLimits
 from evals.developer import DEFAULT_DATASET
 from evals.developer_dataset import build_passages, load_dataset, sha256
 from evals.reranking import FrozenPools, PoolHit, QueryPool, evaluate_pools, main
@@ -99,9 +99,10 @@ def test_replay_cli_exports_report_without_contacting_ollama(
     (model_path / "onnx").mkdir(parents=True)
     (model_path / "onnx/model.onnx").write_bytes(b"stub")
     scorer = Mock(asset_hashes={}, limits=RerankLimits(), window_counts=(1, 1))
+    scorer.spec = SPECS["minilm-l6-v2"]
     scorer.score.return_value = [0.0, 5.0]
     monkeypatch.setattr("evals.reranking.OnnxCrossEncoder", Mock(return_value=scorer))
-    monkeypatch.setattr("evals.reranking.verify_assets", Mock(return_value={}))
+    monkeypatch.setattr("evals.reranking.verify_assets", Mock(return_value=(scorer.spec, {})))
     monkeypatch.setattr("evals.reranking.version", Mock(return_value="stub"))
     unavailable = Mock(side_effect=AssertionError("replay must be offline"))
     monkeypatch.setattr("evals.reranking.get_settings", unavailable)

@@ -1,6 +1,6 @@
 """Bounded, offline cross-encoder inference and candidate-preserving reranking.
 
-Optional ONNX/tokenizer imports occur only when an enabled provider is constructed.
+Optional runtime/tokenizer imports occur only when an enabled provider is constructed.
 Model files are installed explicitly; serving never downloads or executes repo code.
 """
 
@@ -10,19 +10,58 @@ import hashlib
 import json
 import logging
 import math
+import sys
 import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
-from typing import Protocol
+from types import ModuleType
+from typing import Any, Literal, Protocol, cast
 
 from vector.client import VectorMatch
 
 logger = logging.getLogger(__name__)
-MODEL_ID = "cross-encoder/ms-marco-MiniLM-L6-v2"
-MODEL_REVISION = "233902d25c440f23af6f7d6e94d2946bac0bee0a"
 MODEL_FILES = ("config.json", "tokenizer.json", "onnx/model.onnx")
+Runtime = Literal["onnxruntime", "openvino"]
+
+
+@dataclass(frozen=True)
+class RerankerSpec:
+    """One reviewed model. All share the [CLS] query [SEP] passage [SEP] pair layout."""
+
+    name: str
+    model_id: str
+    revision: str
+    model_sha256: str
+    model_type: str
+    max_tokens: int
+    inputs: frozenset[str]
+
+
+SPECS = {
+    spec.name: spec
+    for spec in (
+        RerankerSpec(
+            "gte-modernbert-base",
+            "Alibaba-NLP/gte-reranker-modernbert-base",
+            "f7481e6055501a30fb19d090657df9ec1f79ab2c",
+            "c6d3226502addbcd4d2cf273802957ebf8a2a6bf94037dcb9b1d95bfc01e5d93",
+            "modernbert",
+            8192,
+            frozenset({"input_ids", "attention_mask"}),
+        ),
+        RerankerSpec(
+            "minilm-l6-v2",
+            "cross-encoder/ms-marco-MiniLM-L6-v2",
+            "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+            "5d3e70fd0c9ff14b9b5169a51e957b7a9c74897afd0a35ce4bd318150c1d4d4a",
+            "bert",
+            512,
+            frozenset({"input_ids", "attention_mask", "token_type_ids"}),
+        ),
+    )
+}
 
 
 class RerankingError(RuntimeError):
@@ -35,7 +74,8 @@ class Reranker(Protocol):
 
 @dataclass(frozen=True)
 class RerankLimits:
-    batch_size: int = 8
+    # Passages are scored longest-with-longest; one at a time avoids padding cost on CPU.
+    batch_size: int = 1
     timeout_seconds: float = 30.0
     max_candidates: int = 40
     max_query_tokens: int = 128
@@ -72,11 +112,13 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def verify_assets(directory: Path) -> dict[str, str]:
-    """Verify a local manifest without trusting manifest-supplied filenames."""
+def verify_assets(directory: Path) -> tuple[RerankerSpec, dict[str, str]]:
+    """Match a local manifest to a reviewed model without trusting its filenames."""
     try:
         manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
-        if manifest["model_id"] != MODEL_ID or manifest["revision"] != MODEL_REVISION:
+        identity = (manifest["model_id"], manifest["revision"])
+        spec = next((s for s in SPECS.values() if (s.model_id, s.revision) == identity), None)
+        if spec is None:
             raise ValueError("unexpected model identity")
         hashes = manifest["files"]
         if set(hashes) != set(MODEL_FILES):
@@ -84,7 +126,9 @@ def verify_assets(directory: Path) -> dict[str, str]:
         for name in MODEL_FILES:
             if file_sha256(directory / name) != hashes[name]:
                 raise ValueError(f"model asset hash mismatch: {name}")
-        return {name: str(hashes[name]) for name in MODEL_FILES}
+        if hashes["onnx/model.onnx"] != spec.model_sha256:
+            raise ValueError("model weights differ from the reviewed artifact")
+        return spec, {name: str(hashes[name]) for name in MODEL_FILES}
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise RerankingError(
             "reranker assets are missing or invalid; run scripts.prepare_reranker"
@@ -152,43 +196,97 @@ def rerank_candidates(
     ]
 
 
-class OnnxCrossEncoder:
-    def __init__(
-        self, directory: Path, *, limits: RerankLimits | None = None, threads: int = 2
-    ) -> None:
-        self.asset_hashes = verify_assets(directory)
-        self.limits = limits or RerankLimits()
-        if threads < 1 or self.limits.batch_size < 1 or self.limits.timeout_seconds <= 0:
-            raise RerankingError("invalid reranker runtime limits")
-        try:
-            import onnxruntime as ort
-            from tokenizers import Tokenizer
-        except ImportError as exc:
-            raise RerankingError("reranking requires uv sync --extra rerank") from exc
-        config = json.loads((directory / "config.json").read_text(encoding="utf-8"))
-        if config.get("model_type") != "bert" or config.get("max_position_embeddings") != 512:
-            raise RerankingError("unexpected cross-encoder architecture or context length")
+class _OnnxRuntimeModel:
+    def __init__(self, path: Path, threads: int) -> None:
+        import onnxruntime as ort
+
         self._ort = ort
         options = ort.SessionOptions()
         options.intra_op_num_threads = threads
         options.inter_op_num_threads = 1
         self._session = ort.InferenceSession(
-            str(directory / "onnx/model.onnx"),
-            sess_options=options,
-            providers=["CPUExecutionProvider"],
+            str(path), sess_options=options, providers=["CPUExecutionProvider"]
         )
+        self.inputs = frozenset(i.name for i in self._session.get_inputs())
+
+    def run(self, feeds: dict[str, Any], timeout_seconds: float) -> Any:
+        options = self._ort.RunOptions()
+        timer = threading.Timer(
+            timeout_seconds, lambda opts=options: setattr(opts, "terminate", True)
+        )
+        timer.daemon = True
+        timer.start()
+        try:
+            return self._session.run(None, feeds, run_options=options)[0]
+        finally:
+            timer.cancel()
+
+
+class _OpenVinoModel:
+    def __init__(self, path: Path, threads: int) -> None:
+        # Importing OpenVINO reports usage to Google Analytics unless its telemetry package is
+        # missing; it then uses a bundled no-op. Serving must not contact third parties.
+        sys.modules.setdefault("openvino_telemetry", cast(ModuleType, None))
+        import openvino  # type: ignore[import-untyped, unused-ignore]
+
+        compiled = openvino.Core().compile_model(
+            str(path),
+            "CPU",
+            {"PERFORMANCE_HINT": "LATENCY", "INFERENCE_NUM_THREADS": threads},
+        )
+        self._request = compiled.create_infer_request()
+        self._output = compiled.output(0)
+        self.inputs = frozenset(name for i in compiled.inputs for name in i.names)
+
+    def run(self, feeds: dict[str, Any], timeout_seconds: float) -> Any:
+        self._request.start_async(feeds)
+        if not self._request.wait_for(max(1, int(timeout_seconds * 1000))):
+            self._request.cancel()
+            raise RerankingError("reranker request deadline exceeded")
+        return self._request.get_tensor(self._output).data.copy()
+
+
+class OnnxCrossEncoder:
+    spec: RerankerSpec = SPECS["minilm-l6-v2"]
+
+    def __init__(
+        self,
+        directory: Path,
+        *,
+        limits: RerankLimits | None = None,
+        threads: int = 2,
+        runtime: Runtime = "onnxruntime",
+    ) -> None:
+        self.spec, self.asset_hashes = verify_assets(directory)
+        self.limits = limits or RerankLimits()
+        if threads < 1 or self.limits.batch_size < 1 or self.limits.timeout_seconds <= 0:
+            raise RerankingError("invalid reranker runtime limits")
+        try:
+            from tokenizers import Tokenizer
+
+            config = json.loads((directory / "config.json").read_text(encoding="utf-8"))
+            if (config.get("model_type"), config.get("max_position_embeddings")) != (
+                self.spec.model_type,
+                self.spec.max_tokens,
+            ):
+                raise RerankingError("unexpected cross-encoder architecture or context length")
+            path = directory / "onnx/model.onnx"
+            self._model: _OnnxRuntimeModel | _OpenVinoModel = (
+                _OpenVinoModel(path, threads)
+                if runtime == "openvino"
+                else _OnnxRuntimeModel(path, threads)
+            )
+        except ImportError as exc:
+            extra = "rerank-openvino" if runtime == "openvino" else "rerank"
+            raise RerankingError(f"reranking requires uv sync --extra {extra}") from exc
         self._tokenizer = Tokenizer.from_file(str(directory / "tokenizer.json"))
         self._tokenizer.no_truncation()
         self._tokenizer.no_padding()
         ids = [self._tokenizer.token_to_id(t) for t in ("[CLS]", "[SEP]", "[PAD]")]
         if any(value is None for value in ids):
-            raise RerankingError("tokenizer lacks BERT pair special tokens")
+            raise RerankingError("tokenizer lacks pair special tokens")
         self._cls, self._sep, self._pad = [int(value) for value in ids if value is not None]
-        if {i.name for i in self._session.get_inputs()} != {
-            "input_ids",
-            "attention_mask",
-            "token_type_ids",
-        }:
+        if self._model.inputs != self.spec.inputs:
             raise RerankingError("unexpected ONNX model inputs")
         # A session/tokenizer is shared across requests; do not interleave timeout cancellation.
         self._lock = threading.Lock()
@@ -224,7 +322,7 @@ class OnnxCrossEncoder:
         if len(query_ids) > limits.max_query_tokens:
             raise RerankingError("query exceeds token budget; no truncation was applied")
         prefix = [self._cls, *query_ids, self._sep]
-        budget = 512 - len(prefix) - 1
+        budget = self.spec.max_tokens - len(prefix) - 1
         pairs: list[tuple[int, list[int], list[int]]] = []
         counts = []
         for document_index, text in enumerate(documents):
@@ -242,6 +340,7 @@ class OnnxCrossEncoder:
                 ids = [*prefix, *window, self._sep]
                 pairs.append((document_index, ids, [0] * len(prefix) + [1] * (len(window) + 1)))
         self._statistics.windows = tuple(counts)
+        pairs.sort(key=lambda pair: -len(pair[1]))
         scores = [-math.inf] * len(documents)
         for start in range(0, len(pairs), limits.batch_size):
             remaining = deadline - perf_counter()
@@ -256,24 +355,12 @@ class OnnxCrossEncoder:
                 input_ids[row, : len(ids)] = ids
                 attention[row, : len(ids)] = 1
                 token_types[row, : len(ids)] = types
-            options = self._ort.RunOptions()
-            timer = threading.Timer(
-                remaining, lambda opts=options: setattr(opts, "terminate", True)
-            )
-            timer.daemon = True
-            timer.start()
-            try:
-                output = self._session.run(
-                    None,
-                    {
-                        "input_ids": input_ids,
-                        "attention_mask": attention,
-                        "token_type_ids": token_types,
-                    },
-                    run_options=options,
-                )[0]
-            finally:
-                timer.cancel()
+            feeds = {
+                "input_ids": input_ids,
+                "attention_mask": attention,
+                "token_type_ids": token_types,
+            }
+            output = self._model.run({name: feeds[name] for name in self.spec.inputs}, remaining)
             values = np.asarray(output)
             if values.shape != (len(batch), 1) or not np.isfinite(values).all():
                 raise RerankingError("cross-encoder returned invalid logits")

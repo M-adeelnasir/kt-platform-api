@@ -52,6 +52,12 @@ rerank = [
     "tokenizers>=0.21,<0.23",
 ]
 
+rerank-openvino = [
+    "numpy>=1.26,<3",
+    "openvino>=2026.5,<2027",
+    "tokenizers>=0.21,<0.23",
+]
+
 [tool.uv]
 package = false
 

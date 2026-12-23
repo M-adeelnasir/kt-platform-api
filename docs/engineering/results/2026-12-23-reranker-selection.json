@@ -1,0 +1,250 @@
+{
+ "schema_version": 1,
+ "date": "2026-12-23",
+ "split": "dev",
+ "scored_questions": 20,
+ "top_k": 5,
+ "review_status": "labels not independently reviewed",
+ "pool_artifact": "2026-12-19-reranking-dev-k5-pools.json",
+ "baseline_hybrid": {
+  "recall": 0.875,
+  "mrr": 0.8375,
+  "ndcg": 0.8101
+ },
+ "hardware": "2 CPU cores, Intel Xeon 2.10 GHz with AMX",
+ "method": "Order the first N pool candidates by model score. Models limited to 512 tokens use overlapping windows and keep the maximum. Models and depths were fixed before scoring. The first-512-token variant was added after the first results. Two models were first measured quantized; the comparison then moved to full precision on OpenVINO because it was faster.",
+ "note": "Adapters for models that were not adopted are not in the repository. The adopted model is reproduced through the live scorer in 2026-12-23-reranking-gte.json.",
+ "models": {
+  "gte-fp32": {
+   "depths": {
+    "10": {
+     "recall": 0.875,
+     "mrr": 0.8792,
+     "ndcg": 0.8451,
+     "better": 5,
+     "worse": 1
+    },
+    "20": {
+     "recall": 0.875,
+     "mrr": 0.8725,
+     "ndcg": 0.8395,
+     "better": 4,
+     "worse": 1
+    },
+    "40": {
+     "recall": 0.875,
+     "mrr": 0.8875,
+     "ndcg": 0.8464,
+     "better": 6,
+     "worse": 1
+    }
+   },
+   "median_seconds": {
+    "10": 4.66,
+    "40": 19.23
+   },
+   "model_id": "Alibaba-NLP/gte-reranker-modernbert-base",
+   "revision": "f7481e6055501a30fb19d090657df9ec1f79ab2c",
+   "file": "onnx/model.onnx",
+   "runtime": "openvino 2026.5.1"
+  },
+  "gte-fp32-first512": {
+   "depths": {
+    "10": {
+     "recall": 0.875,
+     "mrr": 0.7417,
+     "ndcg": 0.7505,
+     "better": 4,
+     "worse": 5
+    },
+    "20": {
+     "recall": 0.875,
+     "mrr": 0.7375,
+     "ndcg": 0.7454,
+     "better": 4,
+     "worse": 5
+    },
+    "40": {
+     "recall": 0.9,
+     "mrr": 0.7833,
+     "ndcg": 0.7726,
+     "better": 5,
+     "worse": 5
+    }
+   },
+   "median_seconds": {
+    "10": 2.01,
+    "40": 7.67
+   },
+   "model_id": "Alibaba-NLP/gte-reranker-modernbert-base",
+   "revision": "f7481e6055501a30fb19d090657df9ec1f79ab2c",
+   "file": "onnx/model.onnx",
+   "runtime": "openvino 2026.5.1"
+  },
+  "bge-base-fp32": {
+   "depths": {
+    "10": {
+     "recall": 0.85,
+     "mrr": 0.7625,
+     "ndcg": 0.7668,
+     "better": 5,
+     "worse": 4
+    },
+    "20": {
+     "recall": 0.875,
+     "mrr": 0.7725,
+     "ndcg": 0.7761,
+     "better": 6,
+     "worse": 4
+    },
+    "40": {
+     "recall": 0.85,
+     "mrr": 0.7667,
+     "ndcg": 0.7694,
+     "better": 6,
+     "worse": 4
+    }
+   },
+   "median_seconds": {
+    "10": 3.25,
+    "40": 12.48
+   },
+   "model_id": "BAAI/bge-reranker-base",
+   "revision": "2cfc18c9415c912f9d8155881c133215df768a70",
+   "file": "onnx/model.onnx",
+   "runtime": "openvino 2026.5.1"
+  },
+  "mxbai-base-fp32": {
+   "depths": {
+    "10": {
+     "recall": 0.9,
+     "mrr": 0.8083,
+     "ndcg": 0.8123,
+     "better": 4,
+     "worse": 2
+    },
+    "20": {
+     "recall": 0.925,
+     "mrr": 0.8292,
+     "ndcg": 0.8281,
+     "better": 5,
+     "worse": 2
+    },
+    "40": {
+     "recall": 0.975,
+     "mrr": 0.8517,
+     "ndcg": 0.8595,
+     "better": 6,
+     "worse": 2
+    }
+   },
+   "median_seconds": {
+    "10": 7.8,
+    "40": 30.91
+   },
+   "model_id": "mixedbread-ai/mxbai-rerank-base-v1",
+   "revision": "800f24c113213a187e65bde9db00c15a2bb12738",
+   "file": "onnx/model.onnx",
+   "runtime": "openvino 2026.5.1"
+  },
+  "bge-m3-fp32": {
+   "depths": {
+    "10": {
+     "recall": 0.825,
+     "mrr": 0.7792,
+     "ndcg": 0.7638,
+     "better": 4,
+     "worse": 4
+    },
+    "20": {
+     "recall": 0.85,
+     "mrr": 0.825,
+     "ndcg": 0.791,
+     "better": 5,
+     "worse": 4
+    },
+    "40": {
+     "recall": 0.85,
+     "mrr": 0.81,
+     "ndcg": 0.792,
+     "better": 5,
+     "worse": 5
+    }
+   },
+   "median_seconds": {
+    "10": 11.29,
+    "40": 42.48
+   },
+   "model_id": "onnx-community/bge-reranker-v2-m3-ONNX",
+   "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+   "file": "onnx/model.onnx",
+   "runtime": "openvino 2026.5.1"
+  },
+  "mxbai-xsmall-int8": {
+   "depths": {
+    "10": {
+     "recall": 0.875,
+     "mrr": 0.8375,
+     "ndcg": 0.822,
+     "better": 4,
+     "worse": 2
+    },
+    "20": {
+     "recall": 0.825,
+     "mrr": 0.825,
+     "ndcg": 0.8005,
+     "better": 4,
+     "worse": 2
+    },
+    "40": {
+     "recall": 0.85,
+     "mrr": 0.8417,
+     "ndcg": 0.8158,
+     "better": 5,
+     "worse": 2
+    }
+   },
+   "median_seconds": {
+    "10": 5.11,
+    "40": 18.68
+   },
+   "model_id": "mixedbread-ai/mxbai-rerank-xsmall-v1",
+   "revision": "b5c6e9da73abc3711f593f705371cdbe9e0fe422",
+   "file": "onnx/model_quantized.onnx",
+   "runtime": "onnxruntime 1.32.0, padded batches of 4"
+  },
+  "gte-int8": {
+   "depths": {
+    "10": {
+     "recall": 0.9,
+     "mrr": 0.8417,
+     "ndcg": 0.8341,
+     "better": 5,
+     "worse": 2
+    },
+    "20": {
+     "recall": 0.9,
+     "mrr": 0.8417,
+     "ndcg": 0.8341,
+     "better": 5,
+     "worse": 2
+    },
+    "40": {
+     "recall": 0.95,
+     "mrr": 0.8833,
+     "ndcg": 0.8651,
+     "better": 7,
+     "worse": 2
+    }
+   },
+   "median_seconds": {
+    "10": 15.89,
+    "40": 61.84
+   },
+   "model_id": "Alibaba-NLP/gte-reranker-modernbert-base",
+   "revision": "f7481e6055501a30fb19d090657df9ec1f79ab2c",
+   "file": "onnx/model_int8.onnx",
+   "runtime": "onnxruntime 1.32.0, padded batches of 4"
+  }
+ }
+}

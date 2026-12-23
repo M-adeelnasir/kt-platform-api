@@ -39,7 +39,7 @@ jobs:
           python-version: "3.12"
           enable-cache: false
       - name: Install locked dependencies including optional inference runtimes
-        run: uv sync --frozen --extra verification --extra rerank --extra agents --extra indexes
+        run: uv sync --frozen --extra verification --extra rerank --extra rerank-openvino --extra agents --extra indexes
       - name: Check lock consistency
         run: uv lock --check --offline
       - name: Lint
@@ -88,7 +88,7 @@ jobs:
           python-version: "3.12"
           enable-cache: false
       - name: Install locked dependencies
-        run: uv sync --frozen --extra verification --extra rerank --extra agents --extra indexes
+        run: uv sync --frozen --extra verification --extra rerank --extra rerank-openvino --extra agents --extra indexes
       - name: Migrations, transactions, locks, and connector lifecycle
         run: >-
           uv run --no-sync pytest -q -m postgres --require-postgres

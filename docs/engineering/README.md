@@ -11,7 +11,7 @@ comparison stays off, with the evidence kept.
 | --- | --- | --- | --- |
 | Embedding model | Nomic `nomic-embed-text`, 768 dimensions | On | [ADR 0001](decisions/0001-embedding-model.md): Qwen3 0.6B scores higher at 3.7× the query latency |
 | Dense + BM25, fused with RRF | `ai/rag.py`, `ai/retrieval.py`, `ai/lexical_cache.py` | **On** | [ADR 0016](decisions/0016-hybrid-retrieval-default.md): nDCG@5 0.6176 → 0.8101 |
-| Cross-encoder reranking | `ai/reranker.py` | Off | [ADR 0003](decisions/0003-cross-encoder-reranking.md) and [ADR 0016](decisions/0016-hybrid-retrieval-default.md): the measured model does not improve ranking |
+| Cross-encoder reranking | `ai/reranker.py` | Opt-in | [ADR 0017](decisions/0017-reranker-selection.md): GTE ModernBERT, nDCG@5 0.8101 → 0.8451 at about 4.5 s on two CPU cores |
 | Title/section headers | BM25 text only, `ai/context.py` | Off | [ADR 0004](decisions/0004-structured-context.md): no gain on a Python-only corpus |
 | Parent expansion and context budget | `ai/context.py` | Off | [ADR 0004](decisions/0004-structured-context.md) |
 | Python AST chunks | Per repository source | Off | [ADR 0006](decisions/0006-python-ast-chunking.md): span coverage drops 0.8833 → 0.4750 |
@@ -58,8 +58,8 @@ comparison stays off, with the evidence kept.
 
 ## Open work
 
-1. **Reranker selection.** The only model measured is a small web-passage cross-encoder. Compare
-   code-aware and longer-context candidates on the same frozen pools before enabling the stage.
+1. **Reranker latency.** The selected model needs a larger CPU or a GPU before it can be a default.
+   GPU inference has not been measured.
 2. **Contextual embeddings.** Headers currently reach BM25 only. Embedding title and section paths
    with each chunk needs a versioned index and a corpus that includes Markdown.
 3. **Benchmark size.** Grow to 100–150 independently reviewed questions across more repositories.

@@ -10,7 +10,7 @@ reused in process until the knowledge base's content revision changes. When a kn
 more than `LEXICAL_MAX_CHUNKS` chunks, hybrid answers from dense search alone and records it.
 `RETRIEVAL_MODE=dense` remains the rollback, and needs no migration or re-embedding.
 
-`RERANK_ENABLED` stays false.
+`RERANK_ENABLED` stays false. [ADR 0017](0017-reranker-selection.md) later selects a better model.
 
 ## Why hybrid
 

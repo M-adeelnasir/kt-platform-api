@@ -78,6 +78,7 @@ def _cached_reranker() -> Reranker:
         return OnnxCrossEncoder(
             Path(settings.rerank_model_path),
             threads=settings.rerank_threads,
+            runtime=settings.rerank_runtime,
             limits=RerankLimits(
                 batch_size=settings.rerank_batch_size,
                 max_candidates=settings.rerank_candidate_k,
