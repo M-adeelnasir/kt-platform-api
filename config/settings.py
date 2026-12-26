@@ -53,10 +53,12 @@ class Settings(BaseSettings):
     # --- AI providers (MVP = local Ollama) ---
     ollama_base_url: str = Field(default="http://localhost:11434")
     llm_model: str = Field(default="qwen2.5:7b")
-    structured_output_enabled: bool = False
+    structured_output_enabled: bool = True
     llm_num_ctx: int = Field(default=8192)  # do NOT rely on Ollama's small default
     embed_model: str = Field(default="nomic-embed-text:latest")
     embed_dim: int = Field(default=768)
+    # Embed "Title: ..." with every chunk. Needs re-imported sources; see ADR 0022.
+    embed_titles_enabled: bool = False
     embed_batch_size: int = Field(default=32, ge=1, le=128)
     embed_batch_bytes: int = Field(default=65536, ge=256, le=1048576)
     embed_cache_enabled: bool = False
@@ -92,6 +94,8 @@ class Settings(BaseSettings):
     rerank_threads: int = Field(default=2, ge=1, le=8)
     rerank_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
     verification_enabled: bool = False
+    # reject: no answer unless every claim is supported. report: answer, with each result shown.
+    verification_mode: Literal["reject", "report"] = "reject"
     verification_model_path: str = ".models/nli/deberta-v3-xsmall"
     verification_threads: int = Field(default=2, ge=1, le=8)
     verification_timeout_seconds: float = Field(default=30.0, gt=0, le=120)

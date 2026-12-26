@@ -11,6 +11,7 @@ from typing import Literal
 from sqlalchemy.orm import Session
 
 from ai.chunking import chunk_text
+from ai.context import embedding_text
 from ai.embedding_cache import EmbeddingScope
 from ai.providers import document_service, get_document_cache, get_embedder
 from ai.telemetry import count, stage, traced
@@ -72,7 +73,9 @@ def ingest_text(
         url,
         author,
     )
-    if unchanged_text and existing is not None:
+    embed_titles = get_settings().embed_titles_enabled
+    title_vectors_stale = embed_titles and existing is not None and existing.title != title
+    if unchanged_text and existing is not None and not title_vectors_stale:
         existing.fetched_at = datetime.now(UTC)
         if metadata_changed:
             existing.title, existing.url, existing.author = title, url, author
@@ -104,7 +107,7 @@ def ingest_text(
     with stage("embedding"):
         vectors = (
             document_service(get_embedder()).embed_documents(
-                [p.text for p in pieces],
+                [embedding_text(title, p.text) if embed_titles else p.text for p in pieces],
                 scope=EmbeddingScope(workspace_id, knowledge_base_id, source_id),
             )
             if pieces

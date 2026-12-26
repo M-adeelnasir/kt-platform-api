@@ -1,0 +1,209 @@
+{
+  "schema_version": 1,
+  "dataset_id": "kt-followups-v1",
+  "created_on": "2026-12-26",
+  "base_dataset": "kt_developer_v1",
+  "review_status": "agent_authored_human_review_pending",
+  "cases": [
+    {
+      "case_id": "fu-01",
+      "kind": "follow_up",
+      "target_question_id": "kt-001",
+      "previous_question": "How does the oracle find passages for a question?",
+      "previous_answer": "It embeds the question and asks the vector store for the closest chunks.",
+      "question": "And how is that limited to one workspace and knowledge base?"
+    },
+    {
+      "case_id": "fu-02",
+      "kind": "follow_up",
+      "target_question_id": "kt-002",
+      "previous_question": "How are vector matches turned into passages?",
+      "previous_answer": "Each match ID is looked up as a chunk row in the database.",
+      "question": "What if that row has been deleted?"
+    },
+    {
+      "case_id": "fu-03",
+      "kind": "follow_up",
+      "target_question_id": "kt-003",
+      "previous_question": "What is retrieve_candidates for?",
+      "previous_answer": "It returns ranked matches for a query.",
+      "question": "What does it do step by step?"
+    },
+    {
+      "case_id": "fu-04",
+      "kind": "follow_up",
+      "target_question_id": "kt-004",
+      "previous_question": "What format must the answer model reply in?",
+      "previous_answer": "A JSON object with an answer, citations, and an abstained flag.",
+      "question": "What if it returns something malformed?"
+    },
+    {
+      "case_id": "fu-05",
+      "kind": "follow_up",
+      "target_question_id": "kt-005",
+      "previous_question": "How are citation numbers in an answer checked?",
+      "previous_answer": "Each number must point to one of the supplied passages.",
+      "question": "Is only the bad one dropped if it's out of range?"
+    },
+    {
+      "case_id": "fu-06",
+      "kind": "follow_up",
+      "target_question_id": "kt-007",
+      "previous_question": "What does ingestion write to the vector store?",
+      "previous_answer": "One vector per chunk, with an ID and metadata.",
+      "question": "How do those IDs link back, and what's in the metadata?"
+    },
+    {
+      "case_id": "fu-07",
+      "kind": "follow_up",
+      "target_question_id": "kt-008",
+      "previous_question": "How is a document split during ingestion?",
+      "previous_answer": "Into overlapping windows of words.",
+      "question": "How big are they, and how much do they overlap?"
+    },
+    {
+      "case_id": "fu-08",
+      "kind": "follow_up",
+      "target_question_id": "kt-009",
+      "previous_question": "What does ingest_text do?",
+      "previous_answer": "It stores a document, splits it into chunks, embeds them, and saves the vectors.",
+      "question": "Who commits? And in the standalone version?"
+    },
+    {
+      "case_id": "fu-09",
+      "kind": "follow_up",
+      "target_question_id": "kt-010",
+      "previous_question": "How are texts embedded?",
+      "previous_answer": "They are sent to Ollama's embedding model.",
+      "question": "Is anything added in front of them first?"
+    },
+    {
+      "case_id": "fu-10",
+      "kind": "follow_up",
+      "target_question_id": "kt-011",
+      "previous_question": "Which service creates the embeddings?",
+      "previous_answer": "Ollama, running locally.",
+      "question": "Which model, and how many dimensions?"
+    },
+    {
+      "case_id": "fu-11",
+      "kind": "follow_up",
+      "target_question_id": "kt-013",
+      "previous_question": "How does a connector sync avoid storing the same document twice?",
+      "previous_answer": "It looks documents up by external ID and skips the ones it already has.",
+      "question": "So what happens when one of them is edited?"
+    },
+    {
+      "case_id": "fu-12",
+      "kind": "follow_up",
+      "target_question_id": "kt-014",
+      "previous_question": "What does sync_source do with the documents a connector returns?",
+      "previous_answer": "It ingests them one after another.",
+      "question": "If one fails, do the others still go in?"
+    },
+    {
+      "case_id": "fu-13",
+      "kind": "follow_up",
+      "target_question_id": "kt-015",
+      "previous_question": "Does the OAuth connection use PKCE?",
+      "previous_answer": "Yes, a code verifier is created when the connection starts.",
+      "question": "Where is it kept until the callback, and is it removed?"
+    },
+    {
+      "case_id": "fu-14",
+      "kind": "follow_up",
+      "target_question_id": "kt-016",
+      "previous_question": "What happens when I submit text to the ingest endpoint?",
+      "previous_answer": "The API accepts it and returns a task ID.",
+      "question": "What runs after that?"
+    },
+    {
+      "case_id": "fu-15",
+      "kind": "follow_up",
+      "target_question_id": "kt-017",
+      "previous_question": "Are connected sources synced automatically?",
+      "previous_answer": "Yes, a periodic Celery Beat task polls them.",
+      "question": "How often, and what does it queue?"
+    },
+    {
+      "case_id": "fu-16",
+      "kind": "follow_up",
+      "target_question_id": "kt-019",
+      "previous_question": "Is there a login for the API?",
+      "previous_answer": "No external identity provider is configured.",
+      "question": "Then which workspace and member does a request get?"
+    },
+    {
+      "case_id": "fu-17",
+      "kind": "follow_up",
+      "target_question_id": "kt-020",
+      "previous_question": "How does a request find its workspace and member?",
+      "previous_answer": "It loads the seeded default workspace and member.",
+      "question": "What error comes back if they're missing?"
+    },
+    {
+      "case_id": "fu-18",
+      "kind": "follow_up",
+      "target_question_id": "kt-022",
+      "previous_question": "What does the onboarding view show?",
+      "previous_answer": "The synthesized artifacts for a knowledge base as reading steps.",
+      "question": "In what order?"
+    },
+    {
+      "case_id": "fu-19",
+      "kind": "follow_up",
+      "target_question_id": "kt-023",
+      "previous_question": "What happens to questions the oracle couldn't answer?",
+      "previous_answer": "They are listed as gaps worth capturing.",
+      "question": "How are repeated ones grouped and sorted?"
+    },
+    {
+      "case_id": "fu-20",
+      "kind": "follow_up",
+      "target_question_id": "kt-024",
+      "previous_question": "How are source documents stored?",
+      "previous_answer": "As rows in the documents table, linked to a source.",
+      "question": "What stops duplicates, and how is the lookup scoped?"
+    },
+    {
+      "case_id": "fu-21",
+      "kind": "subject_change",
+      "target_question_id": "kt-008",
+      "previous_question": "Which task does Celery Beat schedule?",
+      "previous_answer": "It schedules polling of connected sources.",
+      "question": "What word-window size and overlap does text ingestion use by default?"
+    },
+    {
+      "case_id": "fu-22",
+      "kind": "subject_change",
+      "target_question_id": "kt-010",
+      "previous_question": "In what order does onboarding show artifacts?",
+      "previous_answer": "Overview, glossary, gotcha, then gap.",
+      "question": "Which task prefixes are applied to document and query inputs before Ollama embedding?"
+    },
+    {
+      "case_id": "fu-23",
+      "kind": "subject_change",
+      "target_question_id": "kt-020",
+      "previous_question": "How is a document split during ingestion?",
+      "previous_answer": "Into overlapping windows of words.",
+      "question": "What HTTP error does request-context resolution return when the seed workspace or member is missing?"
+    },
+    {
+      "case_id": "fu-24",
+      "kind": "subject_change",
+      "target_question_id": "kt-022",
+      "previous_question": "How is the OAuth verifier stored?",
+      "previous_answer": "In the source configuration.",
+      "question": "In what order does the successor onboarding view present synthesized artifact kinds?"
+    },
+    {
+      "case_id": "fu-25",
+      "kind": "subject_change",
+      "target_question_id": "kt-024",
+      "previous_question": "Which prefixes are used for embedding?",
+      "previous_answer": "search_document and search_query.",
+      "question": "Which uniqueness key prevents duplicate source documents and how is the corresponding repository lookup scoped?"
+    }
+  ]
+}

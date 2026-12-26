@@ -1,0 +1,619 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-26T20:45:01.294192+00:00",
+  "split": "dev",
+  "review_status": "agent_authored_human_review_pending",
+  "dataset_sha256": "1ead3f0647ca6a6cb3590a375fc6732b387c5e5466fb2287a1d3da86e51c06a8",
+  "cases_sha256": "3b360125aab6a90a9e9501150a476316522f70da5cb0d2d7e15174bc0cce124d",
+  "top_k": 5,
+  "embed_model": "nomic-embed-text:latest",
+  "embed_digest": "aa4a8187d19976d3dbd7e54ac439b0db49c2c6e3394aaa4a7073f3b7d2cc8f83",
+  "rewrite_model": "kt-qwen2.5-3b:latest",
+  "rewrite_digest": "7c7186a8680d1208019af2ea0f5d1374e4fedcd92c10700d8d0fcc5c35f4238b",
+  "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+  "rewrite_ms_median": 3245.3738550000253,
+  "follow_ups": {
+    "methods": {
+      "as_typed": {
+        "questions": 20,
+        "scored_questions": 20,
+        "unanswerable_excluded": 0,
+        "passage_recall_at_k": 0.38333333333333336,
+        "passage_precision_at_k": 0.12000000000000002,
+        "passage_mrr_at_k": 0.2658333333333333,
+        "passage_ndcg_at_k": 0.28774604703301865,
+        "evidence_coverage_at_k": 0.38333333333333336,
+        "unjudged_result_slots": 87,
+        "retrieval_p50_ms": 125.62275599998429,
+        "retrieval_p95_ms": 153.17161600000873
+      },
+      "joined": {
+        "questions": 20,
+        "scored_questions": 20,
+        "unanswerable_excluded": 0,
+        "passage_recall_at_k": 0.8833333333333334,
+        "passage_precision_at_k": 0.22000000000000003,
+        "passage_mrr_at_k": 0.7016666666666667,
+        "passage_ndcg_at_k": 0.7093486384395324,
+        "evidence_coverage_at_k": 0.8916666666666666,
+        "unjudged_result_slots": 77,
+        "retrieval_p50_ms": 100.13399600001094,
+        "retrieval_p95_ms": 111.97790900007476
+      },
+      "model_rewrite": {
+        "questions": 20,
+        "scored_questions": 20,
+        "unanswerable_excluded": 0,
+        "passage_recall_at_k": 0.6583333333333333,
+        "passage_precision_at_k": 0.17,
+        "passage_mrr_at_k": 0.43916666666666665,
+        "passage_ndcg_at_k": 0.47969345969738464,
+        "evidence_coverage_at_k": 0.6583333333333333,
+        "unjudged_result_slots": 83,
+        "retrieval_p50_ms": 68.59561200002418,
+        "retrieval_p95_ms": 97.21728099998472
+      },
+      "complete_question": {
+        "questions": 20,
+        "scored_questions": 20,
+        "unanswerable_excluded": 0,
+        "passage_recall_at_k": 0.875,
+        "passage_precision_at_k": 0.22000000000000003,
+        "passage_mrr_at_k": 0.8375,
+        "passage_ndcg_at_k": 0.8100870543065056,
+        "evidence_coverage_at_k": 0.8833333333333334,
+        "unjudged_result_slots": 78,
+        "retrieval_p50_ms": 76.23597899998913,
+        "retrieval_p95_ms": 86.6269990000319
+      }
+    },
+    "paired_vs_joined": {
+      "as_typed": {
+        "scored_pairs": 20,
+        "mean_ndcg_delta": -0.42160259140651385,
+        "wins": 3,
+        "losses": 16,
+        "ties": 1,
+        "per_question": [
+          {
+            "question_id": "kt-001",
+            "ndcg_delta": -1.0
+          },
+          {
+            "question_id": "kt-002",
+            "ndcg_delta": 0.5
+          },
+          {
+            "question_id": "kt-003",
+            "ndcg_delta": -1.0
+          },
+          {
+            "question_id": "kt-004",
+            "ndcg_delta": -0.13092975357145742
+          },
+          {
+            "question_id": "kt-005",
+            "ndcg_delta": -0.6309297535714574
+          },
+          {
+            "question_id": "kt-007",
+            "ndcg_delta": -0.6309297535714574
+          },
+          {
+            "question_id": "kt-008",
+            "ndcg_delta": 0.41311732856427996
+          },
+          {
+            "question_id": "kt-009",
+            "ndcg_delta": -0.04250547381013825
+          },
+          {
+            "question_id": "kt-010",
+            "ndcg_delta": -1.0
+          },
+          {
+            "question_id": "kt-011",
+            "ndcg_delta": -0.5
+          },
+          {
+            "question_id": "kt-013",
+            "ndcg_delta": -0.38685280723454163
+          },
+          {
+            "question_id": "kt-014",
+            "ndcg_delta": -1.0
+          },
+          {
+            "question_id": "kt-015",
+            "ndcg_delta": -0.5
+          },
+          {
+            "question_id": "kt-016",
+            "ndcg_delta": -0.6131471927654584
+          },
+          {
+            "question_id": "kt-017",
+            "ndcg_delta": -0.14707213493934318
+          },
+          {
+            "question_id": "kt-019",
+            "ndcg_delta": 0.23719771276929624
+          },
+          {
+            "question_id": "kt-020",
+            "ndcg_delta": -0.6131471927654584
+          },
+          {
+            "question_id": "kt-022",
+            "ndcg_delta": 0.0
+          },
+          {
+            "question_id": "kt-023",
+            "ndcg_delta": -1.0
+          },
+          {
+            "question_id": "kt-024",
+            "ndcg_delta": -0.3868528072345416
+          }
+        ]
+      },
+      "model_rewrite": {
+        "scored_pairs": 20,
+        "mean_ndcg_delta": -0.22965517874214786,
+        "wins": 2,
+        "losses": 10,
+        "ties": 8,
+        "per_question": [
+          {
+            "question_id": "kt-001",
+            "ndcg_delta": -1.0
+          },
+          {
+            "question_id": "kt-002",
+            "ndcg_delta": 0.13092975357145742
+          },
+          {
+            "question_id": "kt-003",
+            "ndcg_delta": -1.0
+          },
+          {
+            "question_id": "kt-004",
+            "ndcg_delta": -0.13092975357145742
+          },
+          {
+            "question_id": "kt-005",
+            "ndcg_delta": -0.6309297535714574
+          },
+          {
+            "question_id": "kt-007",
+            "ndcg_delta": 0.0
+          },
+          {
+            "question_id": "kt-008",
+            "ndcg_delta": 0.0
+          },
+          {
+            "question_id": "kt-009",
+            "ndcg_delta": -0.04250547381013825
+          },
+          {
+            "question_id": "kt-010",
+            "ndcg_delta": 0.0
+          },
+          {
+            "question_id": "kt-011",
+            "ndcg_delta": -0.06932344192660689
+          },
+          {
+            "question_id": "kt-013",
+            "ndcg_delta": 0.11314719276545837
+          },
+          {
+            "question_id": "kt-014",
+            "ndcg_delta": 0.0
+          },
+          {
+            "question_id": "kt-015",
+            "ndcg_delta": -0.5
+          },
+          {
+            "question_id": "kt-016",
+            "ndcg_delta": -0.46349209830021304
+          },
+          {
+            "question_id": "kt-017",
+            "ndcg_delta": 0.0
+          },
+          {
+            "question_id": "kt-019",
+            "ndcg_delta": 0.0
+          },
+          {
+            "question_id": "kt-020",
+            "ndcg_delta": 0.0
+          },
+          {
+            "question_id": "kt-022",
+            "ndcg_delta": 0.0
+          },
+          {
+            "question_id": "kt-023",
+            "ndcg_delta": -0.6131471927654584
+          },
+          {
+            "question_id": "kt-024",
+            "ndcg_delta": -0.3868528072345416
+          }
+        ]
+      }
+    }
+  },
+  "subject_changes": {
+    "methods": {
+      "as_typed": {
+        "questions": 5,
+        "scored_questions": 5,
+        "unanswerable_excluded": 0,
+        "passage_recall_at_k": 0.7,
+        "passage_precision_at_k": 0.16,
+        "passage_mrr_at_k": 0.8,
+        "passage_ndcg_at_k": 0.765246931425712,
+        "evidence_coverage_at_k": 0.7,
+        "unjudged_result_slots": 21,
+        "retrieval_p50_ms": 154.12021299994194,
+        "retrieval_p95_ms": 210.12984699996196
+      },
+      "joined": {
+        "questions": 5,
+        "scored_questions": 5,
+        "unanswerable_excluded": 0,
+        "passage_recall_at_k": 0.7,
+        "passage_precision_at_k": 0.16,
+        "passage_mrr_at_k": 0.6666666666666667,
+        "passage_ndcg_at_k": 0.682623465712856,
+        "evidence_coverage_at_k": 0.7,
+        "unjudged_result_slots": 21,
+        "retrieval_p50_ms": 99.96403399998144,
+        "retrieval_p95_ms": 108.94114000006994
+      },
+      "model_rewrite": {
+        "questions": 5,
+        "scored_questions": 5,
+        "unanswerable_excluded": 0,
+        "passage_recall_at_k": 0.7,
+        "passage_precision_at_k": 0.16,
+        "passage_mrr_at_k": 0.6666666666666667,
+        "passage_ndcg_at_k": 0.682623465712856,
+        "evidence_coverage_at_k": 0.7,
+        "unjudged_result_slots": 21,
+        "retrieval_p50_ms": 80.72410299996591,
+        "retrieval_p95_ms": 82.5477690000298
+      },
+      "complete_question": {
+        "questions": 5,
+        "scored_questions": 5,
+        "unanswerable_excluded": 0,
+        "passage_recall_at_k": 0.7,
+        "passage_precision_at_k": 0.16,
+        "passage_mrr_at_k": 0.8,
+        "passage_ndcg_at_k": 0.765246931425712,
+        "evidence_coverage_at_k": 0.7,
+        "unjudged_result_slots": 21,
+        "retrieval_p50_ms": 80.48735700003817,
+        "retrieval_p95_ms": 81.59397200006424
+      }
+    },
+    "paired_vs_joined": {
+      "as_typed": {
+        "scored_pairs": 5,
+        "mean_ndcg_delta": 0.08262346571285599,
+        "wins": 1,
+        "losses": 0,
+        "ties": 4,
+        "per_question": [
+          {
+            "question_id": "kt-008",
+            "ndcg_delta": 0.41311732856427996
+          },
+          {
+            "question_id": "kt-010",
+            "ndcg_delta": 0.0
+          },
+          {
+            "question_id": "kt-020",
+            "ndcg_delta": 0.0
+          },
+          {
+            "question_id": "kt-022",
+            "ndcg_delta": 0.0
+          },
+          {
+            "question_id": "kt-024",
+            "ndcg_delta": 0.0
+          }
+        ]
+      },
+      "model_rewrite": {
+        "scored_pairs": 5,
+        "mean_ndcg_delta": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 5,
+        "per_question": [
+          {
+            "question_id": "kt-008",
+            "ndcg_delta": 0.0
+          },
+          {
+            "question_id": "kt-010",
+            "ndcg_delta": 0.0
+          },
+          {
+            "question_id": "kt-020",
+            "ndcg_delta": 0.0
+          },
+          {
+            "question_id": "kt-022",
+            "ndcg_delta": 0.0
+          },
+          {
+            "question_id": "kt-024",
+            "ndcg_delta": 0.0
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "case_id": "fu-01",
+      "kind": "follow_up",
+      "question": "And how is that limited to one workspace and knowledge base?",
+      "rewritten": "And how is that limited to one workspace and knowledge base?",
+      "as_typed_ndcg": 0.0,
+      "joined_ndcg": 1.0,
+      "model_rewrite_ndcg": 0.0,
+      "complete_question_ndcg": 1.0
+    },
+    {
+      "case_id": "fu-02",
+      "kind": "follow_up",
+      "question": "What if that row has been deleted?",
+      "rewritten": "What if the row that contains the match ID has been deleted?",
+      "as_typed_ndcg": 1.0,
+      "joined_ndcg": 0.5,
+      "model_rewrite_ndcg": 0.6309297535714574,
+      "complete_question_ndcg": 1.0
+    },
+    {
+      "case_id": "fu-03",
+      "kind": "follow_up",
+      "question": "What does it do step by step?",
+      "rewritten": "What does it do step by step?",
+      "as_typed_ndcg": 0.0,
+      "joined_ndcg": 1.0,
+      "model_rewrite_ndcg": 0.0,
+      "complete_question_ndcg": 1.0
+    },
+    {
+      "case_id": "fu-04",
+      "kind": "follow_up",
+      "question": "What if it returns something malformed?",
+      "rewritten": "What if the answer model returns something malformed?",
+      "as_typed_ndcg": 0.5,
+      "joined_ndcg": 0.6309297535714574,
+      "model_rewrite_ndcg": 0.5,
+      "complete_question_ndcg": 1.0
+    },
+    {
+      "case_id": "fu-05",
+      "kind": "follow_up",
+      "question": "Is only the bad one dropped if it's out of range?",
+      "rewritten": "Is only the citation number that points to an out-of-range passage dropped?",
+      "as_typed_ndcg": 0.0,
+      "joined_ndcg": 0.6309297535714574,
+      "model_rewrite_ndcg": 0.0,
+      "complete_question_ndcg": 0.4306765580733931
+    },
+    {
+      "case_id": "fu-06",
+      "kind": "follow_up",
+      "question": "How do those IDs link back, and what's in the metadata?",
+      "rewritten": "How do those IDs link back, and what's in the metadata for the vectors written by ingestion to the vector store?",
+      "as_typed_ndcg": 0.0,
+      "joined_ndcg": 0.6309297535714574,
+      "model_rewrite_ndcg": 0.6309297535714574,
+      "complete_question_ndcg": 1.0
+    },
+    {
+      "case_id": "fu-07",
+      "kind": "follow_up",
+      "question": "How big are they, and how much do they overlap?",
+      "rewritten": "How is a document split during ingestion? How big are they, and how much do they overlap?",
+      "as_typed_ndcg": 0.8262346571285599,
+      "joined_ndcg": 0.41311732856427996,
+      "model_rewrite_ndcg": 0.41311732856427996,
+      "complete_question_ndcg": 0.8262346571285599
+    },
+    {
+      "case_id": "fu-08",
+      "kind": "follow_up",
+      "question": "Who commits? And in the standalone version?",
+      "rewritten": "Who commits? And in the standalone version?",
+      "as_typed_ndcg": 0.5706417189553201,
+      "joined_ndcg": 0.6131471927654584,
+      "model_rewrite_ndcg": 0.5706417189553201,
+      "complete_question_ndcg": 0.6131471927654584
+    },
+    {
+      "case_id": "fu-09",
+      "kind": "follow_up",
+      "question": "Is anything added in front of them first?",
+      "rewritten": "Is anything added in front of texts first?",
+      "as_typed_ndcg": 0.0,
+      "joined_ndcg": 1.0,
+      "model_rewrite_ndcg": 1.0,
+      "complete_question_ndcg": 1.0
+    },
+    {
+      "case_id": "fu-10",
+      "kind": "follow_up",
+      "question": "Which model, and how many dimensions?",
+      "rewritten": "Which model creates the embeddings, and how many dimensions?",
+      "as_typed_ndcg": 0.0,
+      "joined_ndcg": 0.5,
+      "model_rewrite_ndcg": 0.4306765580733931,
+      "complete_question_ndcg": 0.6309297535714574
+    },
+    {
+      "case_id": "fu-11",
+      "kind": "follow_up",
+      "question": "So what happens when one of them is edited?",
+      "rewritten": "So what happens when one of them is edited, given that a connector sync looks documents up by external ID and skips duplicates?",
+      "as_typed_ndcg": 0.0,
+      "joined_ndcg": 0.38685280723454163,
+      "model_rewrite_ndcg": 0.5,
+      "complete_question_ndcg": 0.6309297535714574
+    },
+    {
+      "case_id": "fu-12",
+      "kind": "follow_up",
+      "question": "If one fails, do the others still go in?",
+      "rewritten": "If one document fails to sync, do the other documents still go through the process and get synced too?",
+      "as_typed_ndcg": 0.0,
+      "joined_ndcg": 1.0,
+      "model_rewrite_ndcg": 1.0,
+      "complete_question_ndcg": 0.6309297535714574
+    },
+    {
+      "case_id": "fu-13",
+      "kind": "follow_up",
+      "question": "Where is it kept until the callback, and is it removed?",
+      "rewritten": "Where is the code verifier kept until the callback, and is it removed?",
+      "as_typed_ndcg": 0.0,
+      "joined_ndcg": 0.5,
+      "model_rewrite_ndcg": 0.0,
+      "complete_question_ndcg": 1.0
+    },
+    {
+      "case_id": "fu-14",
+      "kind": "follow_up",
+      "question": "What runs after that?",
+      "rewritten": "What runs after the API accepts the text and returns a task ID?",
+      "as_typed_ndcg": 0.23719771276929622,
+      "joined_ndcg": 0.8503449055347546,
+      "model_rewrite_ndcg": 0.3868528072345416,
+      "complete_question_ndcg": 0.9197207891481876
+    },
+    {
+      "case_id": "fu-15",
+      "kind": "follow_up",
+      "question": "How often, and what does it queue?",
+      "rewritten": "Are connected sources synced automatically? How often, and what does it queue?",
+      "as_typed_ndcg": 0.3836491390379004,
+      "joined_ndcg": 0.5307212739772436,
+      "model_rewrite_ndcg": 0.5307212739772436,
+      "complete_question_ndcg": 0.9060254355346824
+    },
+    {
+      "case_id": "fu-16",
+      "kind": "follow_up",
+      "question": "Then which workspace and member does a request get?",
+      "rewritten": "Is there a login for the API? Then which workspace and member does a request get?",
+      "as_typed_ndcg": 0.8503449055347546,
+      "joined_ndcg": 0.6131471927654584,
+      "model_rewrite_ndcg": 0.6131471927654584,
+      "complete_question_ndcg": 0.6131471927654584
+    },
+    {
+      "case_id": "fu-17",
+      "kind": "follow_up",
+      "question": "What error comes back if they're missing?",
+      "rewritten": "What error comes back if the workspace and member are missing?",
+      "as_typed_ndcg": 0.38685280723454163,
+      "joined_ndcg": 1.0,
+      "model_rewrite_ndcg": 1.0,
+      "complete_question_ndcg": 1.0
+    },
+    {
+      "case_id": "fu-18",
+      "kind": "follow_up",
+      "question": "In what order?",
+      "rewritten": "In what order does the onboarding view show the synthesized artifacts for a knowledge base as reading steps?",
+      "as_typed_ndcg": 1.0,
+      "joined_ndcg": 1.0,
+      "model_rewrite_ndcg": 1.0,
+      "complete_question_ndcg": 1.0
+    },
+    {
+      "case_id": "fu-19",
+      "kind": "follow_up",
+      "question": "How are repeated ones grouped and sorted?",
+      "rewritten": "How are repeated questions grouped and sorted?",
+      "as_typed_ndcg": 0.0,
+      "joined_ndcg": 1.0,
+      "model_rewrite_ndcg": 0.38685280723454163,
+      "complete_question_ndcg": 1.0
+    },
+    {
+      "case_id": "fu-20",
+      "kind": "follow_up",
+      "question": "What stops duplicates, and how is the lookup scoped?",
+      "rewritten": "What stops duplicates, and how is the lookup scoped for source documents?",
+      "as_typed_ndcg": 0.0,
+      "joined_ndcg": 0.3868528072345416,
+      "model_rewrite_ndcg": 0.0,
+      "complete_question_ndcg": 0.0
+    },
+    {
+      "case_id": "fu-21",
+      "kind": "subject_change",
+      "question": "What word-window size and overlap does text ingestion use by default?",
+      "rewritten": "Which task does Celery Beat schedule? What word-window size and overlap does text ingestion use by default?",
+      "as_typed_ndcg": 0.8262346571285599,
+      "joined_ndcg": 0.41311732856427996,
+      "model_rewrite_ndcg": 0.41311732856427996,
+      "complete_question_ndcg": 0.8262346571285599
+    },
+    {
+      "case_id": "fu-22",
+      "kind": "subject_change",
+      "question": "Which task prefixes are applied to document and query inputs before Ollama embedding?",
+      "rewritten": "Which task prefixes are applied to document and query inputs before Ollama embedding?",
+      "as_typed_ndcg": 1.0,
+      "joined_ndcg": 1.0,
+      "model_rewrite_ndcg": 1.0,
+      "complete_question_ndcg": 1.0
+    },
+    {
+      "case_id": "fu-23",
+      "kind": "subject_change",
+      "question": "What HTTP error does request-context resolution return when the seed workspace or member is missing?",
+      "rewritten": "What HTTP error does request-context resolution return when the seed workspace or member is missing?",
+      "as_typed_ndcg": 1.0,
+      "joined_ndcg": 1.0,
+      "model_rewrite_ndcg": 1.0,
+      "complete_question_ndcg": 1.0
+    },
+    {
+      "case_id": "fu-24",
+      "kind": "subject_change",
+      "question": "In what order does the successor onboarding view present synthesized artifact kinds?",
+      "rewritten": "How is the OAuth verifier stored? In what order does the successor onboarding view present synthesized artifact kinds?",
+      "as_typed_ndcg": 1.0,
+      "joined_ndcg": 1.0,
+      "model_rewrite_ndcg": 1.0,
+      "complete_question_ndcg": 1.0
+    },
+    {
+      "case_id": "fu-25",
+      "kind": "subject_change",
+      "question": "Which uniqueness key prevents duplicate source documents and how is the corresponding repository lookup scoped?",
+      "rewritten": "Which uniqueness key prevents duplicate source documents and how is the corresponding repository lookup scoped?",
+      "as_typed_ndcg": 0.0,
+      "joined_ndcg": 0.0,
+      "model_rewrite_ndcg": 0.0,
+      "complete_question_ndcg": 0.0
+    }
+  ]
+}

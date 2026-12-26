@@ -12,10 +12,15 @@ comparison stays off, with the evidence kept.
 | Embedding model | Nomic `nomic-embed-text`, 768 dimensions | On | [ADR 0001](decisions/0001-embedding-model.md): Qwen3 0.6B scores higher at 3.7× the query latency |
 | Dense + BM25, fused with RRF | `ai/rag.py`, `ai/retrieval.py`, `ai/lexical_cache.py` | **On** | [ADR 0016](decisions/0016-hybrid-retrieval-default.md): nDCG@5 0.6176 → 0.8101 |
 | Cross-encoder reranking | `ai/reranker.py` | Opt-in | [ADR 0017](decisions/0017-reranker-selection.md): GTE ModernBERT, nDCG@5 0.8101 → 0.8451 at about 4.5 s on two CPU cores |
+| Follow-up questions | `ai/conversation.py` | **On** | [ADR 0020](decisions/0020-follow-up-questions.md): nDCG@5 0.288 → 0.709 on shortened questions |
+| Fit to the model window | `ai/token_budget.py` | **On** | [ADR 0021](decisions/0021-model-window.md): no evidence lost, no silent cuts |
+| Schema-constrained answers | `ai/llm.py` | **On** | [ADR 0018](decisions/0018-structured-output-generation.md): recovers answers lost to a missing field |
+| Question rewriting | Offline study | n/a | [ADR 0019](decisions/0019-query-handling-study.md): six methods, none better |
 | Title/section headers | BM25 text only, `ai/context.py` | Off | [ADR 0004](decisions/0004-structured-context.md): no gain on a Python-only corpus |
+| Titles in embeddings | `ai/context.py`, ingestion | Opt-in | [ADR 0022](decisions/0022-title-embeddings.md): nDCG@5 0.810 → 0.829, needs re-import |
 | Parent expansion and context budget | `ai/context.py` | Off | [ADR 0004](decisions/0004-structured-context.md) |
 | Python AST chunks | Per repository source | Off | [ADR 0006](decisions/0006-python-ast-chunking.md): span coverage drops 0.8833 → 0.4750 |
-| Claim/evidence NLI | `ai/verification.py` | Off | [ADR 0007](decisions/0007-claim-evidence-verification.md): prose claims only |
+| Claim/evidence NLI | `ai/verification.py` | Off | [ADR 0007](decisions/0007-claim-evidence-verification.md): prose claims only. [ADR 0023](decisions/0023-answer-control.md): report-only mode |
 | Embedding batching | `ai/document_embeddings.py` | On | [ADR 0009](decisions/0009-document-embedding-cache.md) |
 | Embedding cache | `ai/embedding_cache.py` | Off | [ADR 0009](decisions/0009-document-embedding-cache.md): warm p50 2060 → 169 ms |
 | HNSW and quantization | Offline study | n/a | [ADR 0014](decisions/0014-offline-hnsw-study.md), [ADR 0015](decisions/0015-vector-quantization-study.md) |
@@ -60,13 +65,14 @@ comparison stays off, with the evidence kept.
 
 1. **Reranker latency.** The selected model needs a larger CPU or a GPU before it can be a default.
    GPU inference has not been measured.
-2. **Contextual embeddings.** Headers currently reach BM25 only. Embedding title and section paths
-   with each chunk needs a versioned index and a corpus that includes Markdown.
+2. **Contextual embeddings by default.** Titles help but need every source re-imported
+   ([ADR 0022](decisions/0022-title-embeddings.md)). Section headings are not embedded yet.
 3. **Benchmark size.** Grow to 100–150 independently reviewed questions across more repositories.
-4. **Answer quality.** No completed full-answer run has produced answered development questions yet.
-   See [answer quality](../operations/answer-quality.md).
-5. **Vague and follow-up questions.** Six query transforms did not improve complete questions
-   ([ADR 0019](decisions/0019-query-handling-study.md)). The benchmark needs vague and follow-up ones.
+4. **Answer quality.** A 3B model answered 17 of 20 answerable development questions
+   ([recorded run](../operations/answer-quality.md#recorded-run)). The answers need independent review,
+   and the default 7B model has not been recorded.
+5. **Vague questions.** The benchmark has follow-ups but no vague or misspelled questions, where
+   rewriting may still help.
 6. **End-to-end latency.** Retrieval is measured on PostgreSQL. `evals.answer_latency` measures full
-   answers through a running API; no result is recorded yet.
+   answers through a running API; no result on target hardware is recorded yet.
 7. **Deployment.** External identity, application database rollout, and service deadlines.

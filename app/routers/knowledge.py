@@ -6,13 +6,16 @@ Ingest is enqueued to Celery (bursty/slow); ask is synchronous (retrieval + one 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import threading
 import uuid
+from collections.abc import Callable
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
+from ai.cancellation import RequestCancelled, cancellable
 from ai.code_search_types import CodeSearchRequest, CodeSearchResult
 from ai.developer_search_types import DeveloperSearchPage, DeveloperSearchRequest
 from ai.llm import GenerationError
@@ -33,20 +36,24 @@ from app.schemas import (
     KnowledgeBaseOut,
     KnowledgeItemOut,
     OnboardingViewOut,
+    RepositoryOut,
     UnansweredQuestionOut,
 )
+from config import get_settings
 from core.answer_history import AnswerHistoryPage, answer_history
 from core.code_discovery import SYMBOL_PATTERN, find_symbol
 from core.code_references import find_references
 from core.code_search import search_code
 from core.developer_search import DiscoveryCancelled, SearchCursorError, search_developer_index
 from core.provenance import ProvenanceError, verified_sources
+from data.developer_indexes import DeveloperIndexRepository
 from data.repositories import (
     EmployeeRepository,
     KnowledgeBaseRepository,
     KnowledgeItemRepository,
     SourceRepository,
 )
+from data.snapshots import SnapshotRepository
 from jobs.tasks import ingest_text_task, synthesize_task
 
 router = APIRouter(prefix="/knowledge-bases", tags=["knowledge"])
@@ -125,18 +132,55 @@ def ingest_text(
     return JobEnqueuedResponse(task_id=async_result.id)
 
 
+async def _until_disconnected[T](
+    request: Request, work: Callable[[], T], stopped: threading.Event
+) -> T:
+    """Run blocking work in a thread and signal it to stop once the client disconnects."""
+    task = asyncio.create_task(asyncio.to_thread(work))
+    try:
+        while not task.done():
+            await asyncio.wait({task}, timeout=0.05)
+            if not task.done() and await request.is_disconnected():
+                stopped.set()
+        return await task
+    finally:
+        # The thread still uses the request's database session, so wait for it before returning.
+        stopped.set()
+        if not task.done():
+            with contextlib.suppress(DiscoveryCancelled, RequestCancelled):
+                await asyncio.shield(task)
+
+
 @router.post("/{kb_id}/ask", response_model=GroundedAnswer)
-def ask(
+async def ask(
     kb_id: uuid.UUID,
     body: AskRequest,
+    request: Request,
     ctx: RequestContext = Depends(get_request_context),
     session: Session = Depends(db_session),
 ) -> GroundedAnswer:
+    """Answer from this knowledge base. Closing the request stops generation and saves nothing."""
     _require_kb(session, ctx, kb_id)
+    stopped = threading.Event()
+
+    def answer() -> GroundedAnswer:
+        with cancellable(stopped.is_set):
+            return answer_question(
+                session,
+                workspace=ctx.workspace,
+                knowledge_base_id=kb_id,
+                question=body.question,
+                follow_up_to=body.follow_up_to,
+            )
+
     try:
-        return answer_question(
-            session, workspace=ctx.workspace, knowledge_base_id=kb_id, question=body.question
-        )
+        return await _until_disconnected(request, answer, stopped)
+    except RequestCancelled as exc:
+        raise HTTPException(status_code=499, detail="Question cancelled") from exc
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Earlier answer not found"
+        ) from exc
     except GenerationError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -191,6 +235,32 @@ def _developer_search_request(
         raise HTTPException(status_code=422, detail="Invalid developer search request") from exc
 
 
+@router.get("/{kb_id}/repositories", response_model=list[RepositoryOut])
+def list_repositories(
+    kb_id: uuid.UUID,
+    ctx: RequestContext = Depends(get_request_context),
+    session: Session = Depends(db_session),
+) -> list[RepositoryOut]:
+    """Published repositories, and whether each one can be used in code search."""
+    _require_kb(session, ctx, kb_id)
+    snapshots = SnapshotRepository(session, ctx.workspace_id).active_snapshots(
+        kb_id, limit=get_settings().repository_max_active_sources
+    )
+    indexed = {
+        row.snapshot_id
+        for row in DeveloperIndexRepository(session, ctx.workspace_id).active(kb_id, None)
+    }
+    return [
+        RepositoryOut(
+            source_id=s.source_id,
+            repository_key=s.repository_key,
+            commit=s.commit_sha,
+            index_ready=s.id in indexed,
+        )
+        for s in snapshots
+    ]
+
+
 @router.get("/{kb_id}/developer-search", response_model=DeveloperSearchPage)
 async def lookup_developer_index(
     kb_id: uuid.UUID,
@@ -201,22 +271,18 @@ async def lookup_developer_index(
 ) -> DeveloperSearchPage:
     _require_kb(session, ctx, kb_id)
     cancelled = threading.Event()
-    task = asyncio.create_task(
-        asyncio.to_thread(
-            search_developer_index,
+
+    def find() -> DeveloperSearchPage:
+        return search_developer_index(
             session,
             workspace_id=ctx.workspace_id,
             knowledge_base_id=kb_id,
             search=search,
             cancelled=cancelled.is_set,
         )
-    )
+
     try:
-        while not task.done():
-            await asyncio.wait({task}, timeout=0.05)
-            if not task.done() and await request.is_disconnected():
-                cancelled.set()
-        return await task
+        return await _until_disconnected(request, find, cancelled)
     except DiscoveryCancelled as exc:
         raise HTTPException(status_code=499, detail="Developer search cancelled") from exc
     except SearchCursorError as exc:
@@ -227,13 +293,6 @@ async def lookup_developer_index(
         raise HTTPException(
             status_code=503, detail="Developer index unavailable; check or rebuild source"
         ) from exc
-    finally:
-        cancelled.set()
-        if not task.done():
-            try:
-                await asyncio.shield(task)
-            except DiscoveryCancelled:
-                pass
 
 
 @router.get("/{kb_id}/code-search", response_model=CodeSearchResult)

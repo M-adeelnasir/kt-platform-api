@@ -78,6 +78,8 @@ the new model has the same vector dimension.
   base. Cross-encoder reranking, context expansion, and embedding caching are optional stages.
 - **Source provenance:** immutable repository snapshots and exact commit/blob/path/line
   references, with current and historical source lookup.
+- **Conversation:** follow-up questions are searched together with the questions before them, and a
+  stopped question stops generation.
 - **Developer tools:** read-only code search, Python symbol/reference discovery, CLI/MCP
   interfaces, and bounded resumable investigations. [Persistent developer indexes](docs/operations/developer-tooling.md)
   add paginated text/definition search and opt-in bounded re-export traversal.
@@ -100,6 +102,10 @@ the new model has the same vector dimension.
 | BM25 only | 0.850 | 0.773 | 0.748 |
 | **Hybrid (default)** | **0.875** | **0.838** | **0.810** |
 | Hybrid + GTE cross-encoder, top 10 (optional) | 0.875 | 0.879 | 0.845 |
+
+Follow-up questions, answer size limits, and titles in embeddings are measured in ADRs 0020 to 0022. A 3B
+local model gave cited answers to 17 of the 20 answerable questions; see the
+[recorded run](docs/operations/answer-quality.md#recorded-run).
 
 Reranking improves the order of the results and costs about 4.5 s per question on two CPU cores, so it
 is opt-in. It was chosen from six measured models; three of them made ranking worse. See

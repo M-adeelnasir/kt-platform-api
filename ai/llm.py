@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal, Protocol, runtime_checkable
+import contextlib
+from collections.abc import Generator
+from typing import Any, Literal, Protocol, cast, runtime_checkable
 
 import httpx
 from ollama import Client, ResponseError
 
+from ai.cancellation import cancellation_active, checkpoint
 from ai.types import LLMMessage, LLMResult
 from config import get_settings
 
@@ -86,17 +89,48 @@ class OllamaLLMProvider:
             options["num_predict"] = self._max_output_tokens
         if temperature is not None:
             options["temperature"] = temperature
+        payload = [{"role": m.role, "content": m.content} for m in messages]
+        if cancellation_active():
+            return self._stream(payload, response_format, options)
         response = self._client.chat(
-            model=self._model,
-            messages=[{"role": m.role, "content": m.content} for m in messages],
-            options=options,
-            format=response_format,
+            model=self._model, messages=payload, options=options, format=response_format
         )
         return LLMResult(
             text=response["message"]["content"],
             model=self._model,
             prompt_eval_count=response.get("prompt_eval_count"),
             eval_count=response.get("eval_count"),
+        )
+
+    def _stream(
+        self,
+        messages: list[dict[str, str]],
+        response_format: Literal["json"] | dict[str, Any] | None,
+        options: dict[str, object],
+    ) -> LLMResult:
+        """Same result as a plain call. Closing the stream makes Ollama stop generating."""
+        checkpoint()
+        text: list[str] = []
+        last: Any = None
+        stream = self._client.chat(
+            model=self._model,
+            messages=messages,
+            options=options,
+            format=response_format,
+            stream=True,
+        )
+        with contextlib.closing(cast("Generator[Any, None, None]", stream)) as parts:
+            for part in parts:
+                checkpoint()
+                text.append(part["message"]["content"] or "")
+                last = part
+        if last is None or not last.get("done"):
+            raise GenerationError("grounded generation ended early")
+        return LLMResult(
+            text="".join(text),
+            model=self._model,
+            prompt_eval_count=last.get("prompt_eval_count"),
+            eval_count=last.get("eval_count"),
         )
 
     def generate(

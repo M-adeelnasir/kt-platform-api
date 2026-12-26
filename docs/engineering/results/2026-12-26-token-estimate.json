@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "tokenizer_sha256": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+  "chunks": 618,
+  "estimate_over_actual": {
+    ".json": {
+      "chunks": 156,
+      "min": 0.999,
+      "median": 1.291,
+      "max": 1.524
+    },
+    ".lock": {
+      "chunks": 6,
+      "min": 1.207,
+      "median": 1.365,
+      "max": 1.374
+    },
+    ".md": {
+      "chunks": 126,
+      "min": 1.098,
+      "median": 1.42,
+      "max": 1.599
+    },
+    ".py": {
+      "chunks": 330,
+      "min": 1.175,
+      "median": 1.453,
+      "max": 1.718
+    }
+  },
+  "samples": {
+    "german": 0.991,
+    "chinese": 3.009,
+    "arabic": 2.15,
+    "hexadecimal": 1.455,
+    "base64": 1.076
+  }
+}

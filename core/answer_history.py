@@ -23,6 +23,8 @@ class AnswerAssessment(BaseModel):
     nli_model: str | None
     nli_revision: str | None
     policy: dict[str, float] | None
+    verification_mode: Literal["reject", "report"] | None = None
+    follow_up_to: uuid.UUID | None = None
 
 
 class AnswerHistoryItem(BaseModel):

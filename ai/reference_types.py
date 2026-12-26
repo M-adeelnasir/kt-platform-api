@@ -71,6 +71,8 @@ class ReferenceSearchResult(BaseModel):
     files_ruled_out: int = Field(default=0, ge=0)
     skipped_files: list[str] = Field(default_factory=list, max_length=MAX_REFERENCE_FILES)
     uncovered_spans: int = Field(default=0, ge=0)
+    # Set only when nothing matched: folders from which some file does import this module.
+    suggested_module_roots: list[str] = Field(default_factory=list, max_length=8)
     # Covered matches found in checked files. More than len(matches) means the list was cut.
     matches_found: int = Field(default=0, ge=0)
     matches: list[PythonReference] = Field(default_factory=list, max_length=MAX_REFERENCE_MATCHES)

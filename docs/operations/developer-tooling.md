@@ -61,6 +61,18 @@ uv run --no-sync python -m scripts.code_discovery --kb-id KB-UUID search-index r
 # Repeat the identical query/filters with --cursor NEXT-CURSOR for another page.
 ```
 
+### Use from a coding agent
+
+Six read-only tools are available to any MCP client. With the API running, from this repository:
+
+```powershell
+claude mcp add continuity -- uv run --no-sync --extra agents python -m scripts.mcp_code_tools --kb-id KB-UUID
+```
+
+Then ask the agent, for example, "Use continuity to find where retrieve_candidates is defined and what
+uses it." Every result names its repository, commit, path, and lines. The server is bound to one knowledge
+base and can only read.
+
 ## Cross-file re-export candidates
 
 Reference lookup accepts opt-in `follow_reexports=true` and `max_hops=1..4` (default 3).

@@ -1,7 +1,16 @@
 # ADR 0018 — Schema-constrained grounded generation
 
-Status: implemented behind `STRUCTURED_OUTPUT_ENABLED`, default off. The paired real-model comparison
-has not been completed.
+Status: accepted, on by default since 2026-12-26. `STRUCTURED_OUTPUT_ENABLED=false` turns it off.
+
+## Update, 2026-12-26
+
+With Qwen2.5 3B, one of 23 plain JSON replies was a correct answer missing the `abstained` field, so it was
+discarded. With the schema it was accepted. The four preselected questions below gave the same outcomes
+in both modes. The schema changes only the format, and every reply still passes the same parser and
+citation checks, so it is now the default. Six questions with one model is a small comparison, and the
+default 7B model was not measured. See [the recorded run](../../operations/answer-quality.md#recorded-run).
+
+## Original decision
 
 Date: 2026-12-22.
 

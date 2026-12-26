@@ -7,7 +7,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class HealthResponse(BaseModel):
@@ -134,8 +134,17 @@ class IngestTextRequest(BaseModel):
     url: str | None = None
 
 
+class RepositoryOut(BaseModel):
+    source_id: uuid.UUID
+    repository_key: str
+    commit: str
+    index_ready: bool
+
+
 class AskRequest(BaseModel):
-    question: str
+    question: str = Field(min_length=1, max_length=4000, pattern=r"\S")
+    # The saved answer this question follows up on, from `GroundedAnswer.query_id`.
+    follow_up_to: uuid.UUID | None = None
 
 
 class InterviewStartResponse(BaseModel):

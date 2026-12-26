@@ -14,11 +14,13 @@ from datetime import UTC, datetime
 from sqlalchemy.orm import Session
 
 from ai.code_chunking import WORD_POLICY, CodeChunkingError, source_chunks
+from ai.context import embedding_text
 from ai.document_embeddings import EmbeddingError
 from ai.embedder import Embedder
 from ai.embedding_cache import EmbeddingScope
 from ai.providers import document_service
 from ai.telemetry import count, stage, traced
+from config import get_settings
 from core.developer_index import build_developer_index
 from core.repository_snapshot import SnapshotError, SnapshotManifest, text_hash
 from data.models import Chunk, Document, RepositorySnapshot, Workspace
@@ -36,6 +38,9 @@ class PublicationResult:
     files: int
     chunks: int
     cleanup_pending: bool
+
+
+TITLE_PROFILE = ":title-v1"
 
 
 def _expected_rows(
@@ -136,6 +141,10 @@ def publish_snapshot(
     rebase_staged: bool = False,
     allow_empty: bool = False,
 ) -> PublicationResult:
+    embed_titles = get_settings().embed_titles_enabled
+    if embedding_profile and embed_titles:
+        # Vectors with and without titles must never share one published source.
+        embedding_profile += TITLE_PROFILE
     if not embedding_profile or len(embedding_profile) > 255:
         raise SnapshotError("an explicit immutable embedding profile is required")
     if type(embedder.dim) is not int or embedder.dim < 1:
@@ -251,12 +260,16 @@ def publish_snapshot(
         )
         build_developer_index(session, snapshot, documents, chunks, chunking_policy=manifest.policy)
         service = document_service(embedder)
+        paths = {d.id: d.repository_path for d in documents}
         for offset in range(0, len(chunks), 32):
             batch = chunks[offset : offset + 32]
             with stage("embedding"):
                 try:
                     vectors = service.embed_documents(
-                        [c.text for c in batch],
+                        [
+                            embedding_text(paths[c.document_id], c.text) if embed_titles else c.text
+                            for c in batch
+                        ],
                         scope=EmbeddingScope(workspace.id, knowledge_base_id, source_id),
                     )
                 except EmbeddingError as exc:

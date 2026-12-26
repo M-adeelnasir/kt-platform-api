@@ -20,6 +20,10 @@ grounded-answer contract. `is_current=false` identifies an older content revisio
 historical observation, not a new verification of today's sources. The frontend can show
 verification reasons, evidence links, and stale-answer indicators using these fields.
 
+To ask a follow-up, send `{"question": "...", "follow_up_to": "<query_id>"}`. The ID must belong to the
+same knowledge base, otherwise the response is 404. `searched_question` in the answer shows the text that
+was searched. See [ADR 0020](../engineering/decisions/0020-follow-up-questions.md).
+
 Migration `e4f5a6b7c8d9` adds nullable QA assessment/revision fields and developer indexes.
 Apply it to the intended application database before using these endpoints. The automated
 PostgreSQL gate verifies the real upgrade and assessment publication on a separate database.
@@ -38,8 +42,8 @@ failures without adding them to answered times. Each question is saved in answer
 
 ## Full-answer evaluation
 
-The new runner retrieves frozen repository passages with the shared lexical engine and calls
-the actual grounded-generation function for every development question. It records exact
+The runner retrieves frozen repository passages with hybrid search and the product's top 8, or with
+`--retrieval lexical`, which needs no embedding model. It calls the actual grounded-generation function for every development question. It records exact
 context, generated answers, failures, expected claims, model digest/context settings, dataset
 and implementation fingerprints, and elapsed time. The six reserved test questions remain
 outside this command's interface.
@@ -49,8 +53,8 @@ $env:VERIFICATION_ENABLED = 'false'
 uv run --no-sync python -m evals.answer_quality capture --output answer-run.json --review-template answer-review.json
 ```
 
-Evaluation-only overrides include `--model`, `--max-output-tokens` (default 256),
-`--timeout-seconds` (default 60), and `--max-consecutive-failures` (default 3; zero disables
+Evaluation-only overrides include `--model`, `--max-output-tokens` (default 1024),
+`--timeout-seconds` (default 600), and `--max-consecutive-failures` (default 3; zero disables
 early stopping). These do not modify product settings. Raw generation and token counts are
 saved when available. Repeated dependency failures stop further generation; remaining
 questions are explicitly `attempted=false` with `NotAttemptedAfterFailureBudget`. Attempted
@@ -89,30 +93,43 @@ label correctness remain human evaluation responsibilities. Agent reviews are ex
 identified and never presented as independent human review. Review completion does not
 automatically promote a model, enable a feature, or validate deployment performance.
 
-The committed development diagnostic and review template in `results/` record actual local
-conditions and evaluation budgets. Check attempted/error counts before interpreting answers.
-The [2026-12-21 diagnostic](results/2026-12-21-answer-quality-dev.json) used pinned
-`llama3.2:1b`, 256 output tokens, and a 10-second request timeout: all three attempted requests
-timed out, so 21 questions were explicitly left unattempted. It exited nonzero and provides
-no answer-support quality estimate. A complete run within declared budgets and subsequent
-review remain required.
-They are not an independently reviewed quality score. Larger independently labeled datasets,
-compound/adversarial claim review, and final acceptance remain open. Other deployment work is
-deferred while this answer-quality/developer-tool scope is integrated into the frontend.
+## Recorded run
 
+[Qwen2.5 3B Instruct, Q4](results/2026-12-26-answer-quality-qwen3b.json), a smaller model than the default
+`qwen2.5:7b`, answered the 24 development questions on 2026-12-26. Hybrid search, top 8, `num_ctx=8192`,
+plain JSON output, two CPU cores:
 
-## Optional schema-constrained generation
+| Outcome | Questions |
+| --- | --- |
+| Answered with citations | 17 of 20 answerable |
+| Declined an answerable question | 2 |
+| Rejected for its format | 1 |
+| Correctly declined an unanswerable question | 3 of 4 |
+| Model service failure | 1 (the machine ran out of memory; the repeated question was declined correctly) |
 
-`STRUCTURED_OUTPUT_ENABLED=false` remains the product default. When explicitly enabled,
-Ollama receives the existing answer/claim Pydantic schema as its response format. The same
-strict answer parser, citation checks, and optional evidence verifier still run afterward.
-Adapters without the optional capability continue through their existing JSON-generation
-interface and strict downstream validation. Schema-capable service failures return temporary
-unavailability without an unchecked retry or a persisted answered result.
+Answered requests took 152 s at the median and 184 s at p95, which with 17 answers is the slowest one.
+Reading the passages takes most of that time on this CPU, and other work ran on the machine at the same
+time, so do not use these as product latency.
 
-New answer assessments record `structured_output_requested`; older assessments default to
-false. This indicates requested generation mode, not semantic support or proof that a legacy
-adapter enforced a schema. Keep independent answer/evidence review separate from format validity.
+An agent compared the 17 answers with the expected claims and found 11 correct, 5 incomplete or partly
+inaccurate (kt-001, kt-015, kt-016, kt-022, kt-023), and 1 wrong (kt-024). This is not an independent
+review, and 24 questions cannot establish general accuracy.
+
+Earlier runs with `llama3.2:1b` produced no answers. The default 7B model has not been recorded.
+
+## Schema-constrained generation
+
+`STRUCTURED_OUTPUT_ENABLED` is on by default. Ollama receives the answer's schema as its response format,
+and the strict parser, citation checks, and optional evidence checks still run afterward. An adapter
+without this capability uses plain JSON. A service failure returns 503 and saves no answer.
+
+In the run above, kt-017 was correct but was discarded because one field was missing. With the schema the
+same answer is accepted, and the four comparison questions chosen in
+[ADR 0018](../engineering/decisions/0018-structured-output-generation.md) gave the same outcomes
+([results](results/2026-12-26-answer-quality-qwen3b-schema.json)). A valid format says nothing about
+whether an answer is supported.
+
+Each saved answer records `structured_output_requested`; older records read as false.
 
 For a matched development diagnostic, use the same capture controls plus `--structured-output`.
 `--question-id` can select an explicit development-only subset; reserved test IDs are rejected.
@@ -122,7 +139,6 @@ Compare the recorded runs with:
 uv run --no-sync python -m evals.answer_quality_compare --baseline baseline.json --candidate schema-run.json --output comparison.json
 ```
 
-The comparator rejects changed model digest, inference budgets, questions, expected labels,
-or exact context. It reports schema validity and answer/abstention counts separately from
-support quality. Request times are diagnostics; cache state and run order do not establish
-a controlled latency comparison. See [ADR 0018](../engineering/decisions/0018-structured-output-generation.md).
+The comparator rejects changed model digest, inference budgets, questions, expected labels, or exact
+context. It reports schema validity and answer counts separately from support quality. Request times are
+diagnostics: cache state and run order do not make them a controlled comparison.

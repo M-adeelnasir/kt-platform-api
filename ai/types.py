@@ -118,6 +118,10 @@ class SupportedClaim(BaseModel):
     source_fact: SourceFact | None = None
 
 
+# Why there is no answer. None of these shows that the sources lack the information.
+AbstentionReason = Literal["no_context", "model_abstained", "invalid_output", "claims_rejected"]
+
+
 class GroundedAnswer(BaseModel):
     """The oracle's contract object (plan §7). Always returned by the grounded-answer path."""
 
@@ -127,3 +131,7 @@ class GroundedAnswer(BaseModel):
     claims: list[SupportedClaim] = Field(default_factory=list)
     verification: AnswerVerification | None = None
     query_id: str | None = None
+    # Unset on an answer, and on abstentions saved before the reason was recorded.
+    abstention_reason: AbstentionReason | None = None
+    # What was searched for, when a follow-up was combined with the questions before it.
+    searched_question: str | None = None

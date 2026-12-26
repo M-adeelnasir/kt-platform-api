@@ -6,6 +6,7 @@ import ast
 import re
 import unicodedata
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from ai.reference_types import ReferenceKind, ReferenceReason
@@ -29,6 +30,26 @@ def module_name(path: str, root: str = "") -> str | None:
     if not parts or any(re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", p) is None for p in parts):
         return None
     return ".".join(parts)
+
+
+def importing_roots(path: str, texts: Iterable[str], *, current: str = "") -> list[str]:
+    """Other folders under which `path` has a module name that some text imports absolutely."""
+    folders = path.split("/")[:-1]
+    names = {
+        root: name
+        for root in ("/".join(folders[:depth]) for depth in range(len(folders) + 1))
+        if root != current and (name := module_name(path, root)) is not None
+    }
+    if not names:
+        return []
+    imported = re.compile(
+        r"^[ \t]*(?:from|import)[ \t]+("
+        + "|".join(sorted(map(re.escape, names.values()), key=len, reverse=True))
+        + r")(?![\w.])",
+        re.MULTILINE,
+    )
+    found = {match.group(1) for text in texts for match in imported.finditer(text)}
+    return [root for root, name in names.items() if name in found]
 
 
 @dataclass(frozen=True)

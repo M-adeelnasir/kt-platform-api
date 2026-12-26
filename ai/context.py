@@ -114,6 +114,12 @@ def search_texts(
     return result
 
 
+def embedding_text(title: str | None, text: str) -> str:
+    """What is embedded when titles are enabled. The stored and cited text stays unchanged."""
+    label = _label(title or "")
+    return f"Title: {label}\n\n{text}" if label else text
+
+
 def context_block(index: int, document_id: str, text: str, title: str | None) -> str:
     label = title or f"document {document_id}"
     return f"[{index}] (source: {label})\n{text}"

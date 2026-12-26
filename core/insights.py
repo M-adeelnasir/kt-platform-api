@@ -51,12 +51,18 @@ def unanswered_questions(
     rows = QaQueryRepository(session, workspace_id).list_for_kb(kb_id, abstained_only=True)
     groups: dict[str, UnansweredQuestion] = {}
     for r in rows:
-        key = _normalize_q(r.question)
+        saved = (r.assessment_json or {}).get("answer") or {}
+        # A reply in the wrong format is a model failure and says nothing about the sources.
+        if saved.get("abstention_reason") == "invalid_output":
+            continue
+        # A follow-up such as "why?" is only a usable gap together with what it followed.
+        question = saved.get("searched_question") or r.question
+        key = _normalize_q(question)
         if not key:
             continue
         g = groups.get(key)
         if g is None:
-            groups[key] = UnansweredQuestion(question=r.question, count=1, last_asked=r.created_at)
+            groups[key] = UnansweredQuestion(question=question, count=1, last_asked=r.created_at)
         else:
             g.count += 1
             if r.created_at > g.last_asked:

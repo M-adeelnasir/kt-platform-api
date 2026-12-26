@@ -17,12 +17,14 @@ from dataclasses import dataclass, replace
 from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy.orm import Session
 
+from ai.cancellation import checkpoint
 from ai.context import (
     SearchDocument,
     context_block,
     plan_context,
     search_texts,
 )
+from ai.conversation import MAX_EARLIER_QUESTIONS, joined_question
 from ai.lexical import BM25Index, LexicalRecord
 from ai.lexical_cache import LexicalIndexKey
 from ai.llm import generate_contract
@@ -31,7 +33,15 @@ from ai.reranker import RerankingError, rerank_candidates
 from ai.retrieval import RetrievalCapacityError, RetrievalMode, retrieve_candidates
 from ai.source_facts import MAX_CATALOGUE_BYTES, MAX_FACTS
 from ai.telemetry import count, stage, traced
-from ai.types import Citation, GroundedAnswer, LLMMessage, SourceFact, SourceReference
+from ai.token_budget import ANSWER_TOKENS, estimate_tokens, fitting
+from ai.types import (
+    AbstentionReason,
+    Citation,
+    GroundedAnswer,
+    LLMMessage,
+    SourceFact,
+    SourceReference,
+)
 from ai.verification import (
     CLAIM_PROMPT,
     SOURCE_FACT_PROMPT,
@@ -396,9 +406,36 @@ def _system_prompt(
     return prompt
 
 
+def _user_prompt(question: str, rendered: str, earlier_questions: Sequence[str]) -> str:
+    earlier = ""
+    if earlier_questions:
+        listed = "\n".join(f"- {q}" for q in earlier_questions)
+        earlier = (
+            "Earlier questions, oldest first. Use them only to understand what the question "
+            f"refers to:\n{listed}\n\n"
+        )
+    return f"Context passages:\n\n{rendered}\n\n{earlier}Question: {question}"
+
+
+def _fit_window(
+    context: list[ContextChunk], prompt: str, *, num_ctx: int, source_facts: bool
+) -> list[ContextChunk]:
+    """Leave out the lowest-ranked passages that would push the prompt past the window."""
+    budget = num_ctx - ANSWER_TOKENS - estimate_tokens(prompt)
+    costs = [estimate_tokens(_build_context([c], source_facts=source_facts)) for c in context]
+    kept = [context[i] for i in fitting(costs, budget)]
+    count("context_passages_dropped", len(context) - len(kept))
+    if len(kept) < len(context):
+        logger.info("model window: kept %d of %d passages", len(kept), len(context))
+    return kept
+
+
 @traced("grounded_generation")
 def generate_grounded_answer(
-    question: str, context: list[ContextChunk], subject: str | None = None
+    question: str,
+    context: list[ContextChunk],
+    subject: str | None = None,
+    earlier_questions: Sequence[str] = (),
 ) -> GroundedAnswer:
     """The grounded-answers contract, independent of the database (plan §7).
 
@@ -406,13 +443,26 @@ def generate_grounded_answer(
     `subject` identifies the knowledge base's person; it is not evidence of authorship.
     Reused by both the live oracle path and the eval harness.
     """
+    settings = get_settings()
+    if context:
+        fixed = _user_prompt(question, "", earlier_questions) + _system_prompt(
+            subject,
+            verification=settings.verification_enabled,
+            source_facts=any(c.source_facts for c in context),
+        )
+        context = _fit_window(
+            context,
+            fixed,
+            num_ctx=settings.llm_num_ctx,
+            source_facts=settings.verification_enabled,
+        )
     if not context:
         return GroundedAnswer(
-            answer="This knowledge base does not contain information to answer that question.",
+            answer="No usable passages were found for that question.",
             citations=[],
             abstained=True,
+            abstention_reason="no_context",
         )
-    settings = get_settings()
     with stage("context_render"):
         rendered = _build_context(context, source_facts=settings.verification_enabled)
     # Resolve enabled assets before generation; missing verifier must never become a bypass.
@@ -429,7 +479,7 @@ def generate_grounded_answer(
         ),
         LLMMessage(
             role="user",
-            content=f"Context passages:\n\n{rendered}\n\nQuestion: {question}",
+            content=_user_prompt(question, rendered, earlier_questions),
         ),
     ]
     with stage("llm"):
@@ -450,6 +500,7 @@ def generate_grounded_answer(
                 settings.verification_contradiction_threshold,
                 settings.verification_margin,
             ),
+            reject_unsupported=settings.verification_mode == "reject",
         )
     return _parse_answer(raw.text, context)
 
@@ -462,19 +513,25 @@ def answer_question(
     knowledge_base_id: uuid.UUID,
     question: str,
     top_k: int = TOP_K,
+    follow_up_to: uuid.UUID | None = None,
 ) -> GroundedAnswer:
+    """Answer one question. Raises LookupError when `follow_up_to` isn't in this knowledge base."""
     kb_repo = KnowledgeBaseRepository(session, workspace.id)
     kb = kb_repo.get(knowledge_base_id)
     if kb is None:
         raise ProvenanceError("knowledge base no longer exists")
     content_revision = kb.content_revision
+    earlier = _earlier_questions(session, workspace, knowledge_base_id, follow_up_to)
+    searched = joined_question(earlier, question) if earlier else question
+    checkpoint()
     retrieved = retrieve(
         session,
         workspace=workspace,
         knowledge_base_id=knowledge_base_id,
-        query=question,
+        query=searched,
         top_k=top_k,
     )
+    checkpoint()
     context = [
         ContextChunk(
             chunk_id=str(c.chunk_id),
@@ -488,7 +545,10 @@ def answer_question(
         for c in retrieved
     ]
     subject = kb.subject_person_name if kb else None
-    result = generate_grounded_answer(question, context, subject=subject)
+    result = generate_grounded_answer(question, context, subject=subject, earlier_questions=earlier)
+    result.searched_question = searched if earlier else None
+    # Nothing is saved for a caller that has gone away.
+    checkpoint()
     with stage("qa_log"):
         try:
             kb_repo.require_revision(knowledge_base_id, content_revision)
@@ -496,8 +556,38 @@ def answer_question(
             raise ProvenanceError(
                 "source material changed while generating the answer; retry"
             ) from exc
-        _log(session, workspace, knowledge_base_id, question, result, content_revision)
+        _log(
+            session,
+            workspace,
+            knowledge_base_id,
+            question,
+            result,
+            content_revision,
+            follow_up_to=follow_up_to,
+        )
     return result
+
+
+def _earlier_questions(
+    session: Session,
+    workspace: Workspace,
+    knowledge_base_id: uuid.UUID,
+    follow_up_to: uuid.UUID | None,
+) -> list[str]:
+    """The questions this one follows, oldest first, read only from this knowledge base."""
+    repo = QaQueryRepository(session, workspace.id)
+    questions: list[str] = []
+    query_id = follow_up_to
+    while query_id is not None and len(questions) < MAX_EARLIER_QUESTIONS:
+        row = repo.get(knowledge_base_id, query_id)
+        if row is None:
+            if not questions:
+                raise LookupError("earlier answer not found")
+            break
+        questions.insert(0, row.question)
+        parent = (row.assessment_json or {}).get("follow_up_to")
+        query_id = uuid.UUID(parent) if parent else None
+    return questions
 
 
 class _AnswerPayload(BaseModel):
@@ -510,11 +600,12 @@ class _AnswerPayload(BaseModel):
     abstained: bool
 
 
-def _abstain() -> GroundedAnswer:
+def _abstain(reason: AbstentionReason) -> GroundedAnswer:
     return GroundedAnswer(
         answer="I could not produce a verified answer from the available sources.",
         citations=[],
         abstained=True,
+        abstention_reason=reason,
     )
 
 
@@ -523,10 +614,10 @@ def _parse_answer(raw_text: str, chunks: list[ContextChunk]) -> GroundedAnswer:
         data = _AnswerPayload.model_validate_json(raw_text)
     except ValidationError:
         logger.warning("grounded answer rejected: invalid response schema")
-        return _abstain()
+        return _abstain("invalid_output")
 
     if data.abstained:
-        return _abstain()
+        return _abstain("model_abstained")
 
     answer_text = data.answer.strip()
     if (
@@ -535,7 +626,7 @@ def _parse_answer(raw_text: str, chunks: list[ContextChunk]) -> GroundedAnswer:
         or any(idx < 1 or idx > len(chunks) for idx in data.citations)
     ):
         logger.warning("grounded answer rejected: empty answer or invalid citation references")
-        return _abstain()
+        return _abstain("invalid_output")
 
     citations: list[Citation] = []
     for idx in dict.fromkeys(data.citations):
@@ -560,6 +651,8 @@ def _log(
     question: str,
     result: GroundedAnswer,
     content_revision: int | None = None,
+    *,
+    follow_up_to: uuid.UUID | None = None,
 ) -> None:
     from ai.nli import MODEL_ID, MODEL_REVISION
 
@@ -577,6 +670,10 @@ def _log(
             "verification_enabled": settings.verification_enabled,
             "structured_output_requested": settings.structured_output_enabled,
             "generation_model": settings.llm_model,
+            "verification_mode": settings.verification_mode
+            if settings.verification_enabled
+            else None,
+            "follow_up_to": str(follow_up_to) if follow_up_to else None,
             "nli_model": MODEL_ID if settings.verification_enabled else None,
             "nli_revision": MODEL_REVISION if settings.verification_enabled else None,
             "policy": {

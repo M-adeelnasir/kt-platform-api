@@ -16,13 +16,17 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ai.embedder import Embedder
 from ai.lexical import BM25Index, LexicalRecord
-from ai.rag import ContextChunk, generate_grounded_answer
+from ai.providers import get_embedder
+from ai.rag import TOP_K, ContextChunk, generate_grounded_answer
 from ai.retrieval import retrieve_candidates
+from ai.token_budget import ANSWER_TOKENS
 from ai.types import GroundedAnswer, LLMResult, VerificationStatus
 from evals.developer import DEFAULT_DATASET
 from evals.developer_dataset import DeveloperDataset, build_passages, load_dataset, sha256
 from evals.snapshot_smoke import implementation_hash
+from vector.client import InMemoryVectorStore, VectorRecord
 
 
 class Strict(BaseModel):
@@ -66,7 +70,7 @@ class AnswerRun(Strict):
     implementation_sha256: str
     split: Literal["dev"] = "dev"
     label_status: Literal["independent_review_pending"] = "independent_review_pending"
-    retrieval_mode: Literal["lexical"] = "lexical"
+    retrieval_mode: Literal["lexical", "hybrid"] = "lexical"
     generation: dict[str, str | int | float | bool | None] = Field(default_factory=dict)
     cases: list[AnswerCase] = Field(min_length=1)
 
@@ -117,7 +121,9 @@ def capture(
     raw_result: Callable[[], LLMResult | None] | None = None,
     max_consecutive_failures: int = 3,
     question_ids: set[str] | None = None,
+    embedder: Embedder | None = None,
 ) -> AnswerRun:
+    """Retrieve as the product does: hybrid with an embedder, lexical without one."""
     if not 1 <= top_k <= 10:
         raise ValueError("answer evaluation top_k must be between 1 and 10")
     if not 0 <= max_consecutive_failures <= 24:
@@ -125,6 +131,17 @@ def capture(
     passages = build_passages(dataset)
     by_id = {p.passage_id: p for p in passages}
     index = BM25Index("answers", [LexicalRecord(p.passage_id, p.text, {}) for p in passages])
+    store = None
+    if embedder is not None:
+        store = InMemoryVectorStore()
+        for start in range(0, len(passages), 16):
+            batch = passages[start : start + 16]
+            vectors = embedder.embed_documents([p.text for p in batch])
+            store.upsert(
+                "answers",
+                [VectorRecord(p.passage_id, v, {}) for p, v in zip(batch, vectors, strict=True)],
+            )
+    mode: Literal["lexical", "hybrid"] = "hybrid" if embedder is not None else "lexical"
     rows = []
     failures = 0
     questions = [q for q in dataset.questions if q.split == "dev"]
@@ -138,11 +155,11 @@ def capture(
         started = perf_counter()
         ranked = retrieve_candidates(
             question.question,
-            embedder=None,
-            store=None,
+            embedder=embedder,
+            store=store,
             namespace="answers",
             top_k=top_k,
-            mode="lexical",
+            mode=mode,
             lexical_index=index,
         )
         evidence = [
@@ -190,6 +207,7 @@ def capture(
         dataset_sha256=fingerprint(dataset),
         snapshot_sha256=dataset.snapshot_sha256,
         implementation_sha256=implementation_hash(Path(__file__).resolve().parents[1]),
+        retrieval_mode=mode,
         cases=rows,
     )
 
@@ -318,7 +336,7 @@ def score(run: AnswerRun, review: AnswerReview) -> dict[str, object]:
         "per_question": rows,
         "limits": [
             "span atomicity and support are reviewer judgments",
-            "development-only lexical run; no reserved test questions used",
+            f"development-only {run.retrieval_mode} run; no reserved test questions used",
             "model verdicts are not independent gold labels or code execution proof",
         ],
     }
@@ -331,14 +349,15 @@ def main(argv: list[str] | None = None) -> int:
     record.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
     record.add_argument("--output", type=Path, required=True)
     record.add_argument("--review-template", type=Path, required=True)
-    record.add_argument("--top-k", type=int, default=5)
+    record.add_argument("--top-k", type=int, default=TOP_K)
+    record.add_argument("--retrieval", choices=["hybrid", "lexical"], default="hybrid")
     record.add_argument("--question-id", action="append")
     record.add_argument("--structured-output", action="store_true")
     record.add_argument(
         "--model", help="evaluation override; production configuration is unchanged"
     )
-    record.add_argument("--max-output-tokens", type=int, default=256)
-    record.add_argument("--timeout-seconds", type=float, default=60)
+    record.add_argument("--max-output-tokens", type=int, default=ANSWER_TOKENS)
+    record.add_argument("--timeout-seconds", type=float, default=600)
     record.add_argument("--max-consecutive-failures", type=int, default=3)
     judge = commands.add_parser("score")
     judge.add_argument("--run", type=Path, required=True)
@@ -387,6 +406,7 @@ def main(argv: list[str] | None = None) -> int:
                 raw_result=lambda: recorder.last,
                 max_consecutive_failures=args.max_consecutive_failures,
                 question_ids=set(args.question_id) if args.question_id else None,
+                embedder=get_embedder() if args.retrieval == "hybrid" else None,
             )
         if before != implementation_hash(Path(__file__).resolve().parents[1]) or digest != _digest(
             settings.ollama_base_url, model_name

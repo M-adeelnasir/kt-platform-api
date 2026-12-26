@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from ai.nli import NliPair, NliProvider, NliScores, VerificationError
 from ai.telemetry import stage, traced
 from ai.types import (
+    AbstentionReason,
     AnswerVerification,
     Citation,
     ClaimCheck,
@@ -115,7 +116,12 @@ def _aggregate(statuses: list[VerificationStatus]) -> VerificationStatus:
 
 def _abstain(verification: AnswerVerification) -> GroundedAnswer:
     # Rejected model claims are not echoed through answer, claims or citations.
+    reasons: dict[str, AbstentionReason] = {
+        "invalid_output": "invalid_output",
+        "model_abstained": "model_abstained",
+    }
     return GroundedAnswer(
+        abstention_reason=reasons.get(verification.reason, "claims_rejected"),
         answer="I could not produce a verified answer from the available sources.",
         abstained=True,
         verification=verification,
@@ -129,7 +135,12 @@ def verify_claims(
     provider: NliProvider,
     *,
     policy: VerificationPolicy | None = None,
+    reject_unsupported: bool = True,
 ) -> GroundedAnswer:
+    """Check every claim. With `reject_unsupported` off, return the answer with its results.
+
+    Format errors, bad references, and unmatched source facts are rejected either way.
+    """
     policy = policy or VerificationPolicy()
     summary = AnswerVerification(status="insufficient", reason="invalid_output")
     try:
@@ -238,8 +249,14 @@ def verify_claims(
     summary.reason = (
         "all_cited_links_supported" if summary.status == "supported" else "claim_rejected"
     )
-    if summary.status != "supported":
+    unmatched_fact = any(
+        isinstance(claim, SourceFactPayload) and fact is None
+        for claim, (_, fact) in zip(payload.claims, resolved, strict=True)
+    )
+    if unmatched_fact or (reject_unsupported and summary.status != "supported"):
         return _abstain(summary)
+    if summary.status != "supported":
+        summary.reason = "claim_not_established"
 
     claims = [
         SupportedClaim(

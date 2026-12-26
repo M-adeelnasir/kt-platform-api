@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from ai.developer_index import DeveloperArtifact
 from ai.import_graph import reexport_candidates
 from ai.python_references import (
+    importing_roots,
     mention_pattern,
     mentions,
     module_name,
@@ -232,6 +233,10 @@ def find_references(
                 )
             )
     result.definition, result.status = definition, "ok"
+    if not result.matches_found:
+        result.suggested_module_roots = importing_roots(
+            target.path, (text for _, _, text, _, _ in screened), current=target.module_root
+        )[:8]
     count("files_checked", result.files_checked)
     count("files_ruled_out", result.files_ruled_out)
     count("references", result.matches_found)
